@@ -9,6 +9,7 @@
 #define P1_QUALITY_MISSING        0x0008u
 
 #define P1_FILTER_WINDOW 5u
+#define P1_RISE_HISTORY 16u
 #define P1_STALE_LIMIT_NS UINT64_C(500000000)
 
 typedef enum {
@@ -78,9 +79,10 @@ typedef struct {
     unsigned stuck_count;
     unsigned recovery_count;
     unsigned hysteresis_count;
-    uint64_t rise_reference_ts_ns;
-    int32_t rise_reference_level_mm;
-    int has_rise_reference;
+    int32_t rise_levels_mm[P1_RISE_HISTORY];
+    uint64_t rise_times_ns[P1_RISE_HISTORY];
+    unsigned rise_count;
+    unsigned rise_next;
     p1_risk_t risk;
 } p1_fusion_state_t;
 
