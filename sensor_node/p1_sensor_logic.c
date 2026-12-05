@@ -130,8 +130,9 @@ int p1_simulator_apply_faults(p1_simulator_t *sim, uint32_t seq,
                               const p1_fault_rates_t *rates,
                               p1_sensor_values_t *values)
 {
-    (void)seq;
-    if (sim == NULL || rates == NULL || values == NULL ||
+    int stuck;
+
+    if (sim == NULL || rates == NULL || values == NULL || seq == 0u ||
         rates->spike_pct > 100u || rates->missing_pct > 100u ||
         rates->stuck_pct > 100u || rates->out_of_range_pct > 100u) {
         return EINVAL;
@@ -142,17 +143,22 @@ int p1_simulator_apply_faults(p1_simulator_t *sim, uint32_t seq,
         values->level_mm = 0;
         return 0;
     }
-    if (fault_selected(sim, rates->stuck_pct) && sim->has_previous_level) {
+
+    stuck = fault_selected(sim, rates->stuck_pct);
+    if (stuck && sim->has_previous_level) {
         values->level_mm = sim->previous_level_mm;
     } else if (fault_selected(sim, rates->spike_pct)) {
         values->level_mm += 1600;
         values->quality |= P1_QUALITY_INJECTED_NOISE;
     }
+
     if (fault_selected(sim, rates->out_of_range_pct)) {
         values->level_mm = 11000;
         values->quality |= P1_QUALITY_OUT_OF_RANGE;
     }
+
     sim->previous_level_mm = values->level_mm;
     sim->has_previous_level = 1;
     return 0;
 }
+

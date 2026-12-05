@@ -73,11 +73,71 @@ static int test_unknown_scenario_is_rejected(void)
     return 0;
 }
 
+static int test_fault_injection_flags_invalid_readings(void)
+{
+    p1_simulator_t sim;
+    p1_sensor_values_t values;
+    p1_fault_rates_t rates = {0u, 100u, 0u, 0u};
+
+    CHECK(p1_simulator_init(&sim, 22u, "normal") == 0);
+    CHECK(p1_simulator_sample(&sim, 0, &values) == 0);
+    CHECK(p1_simulator_apply_faults(&sim, 1u, &rates, &values) == 0);
+    CHECK((values.quality & P1_QUALITY_MISSING) != 0u);
+    CHECK(values.level_mm == 0);
+
+    rates.missing_pct = 0u;
+    rates.out_of_range_pct = 100u;
+    CHECK(p1_simulator_sample(&sim, UINT64_C(100000000), &values) == 0);
+    CHECK(p1_simulator_apply_faults(&sim, 2u, &rates, &values) == 0);
+    CHECK((values.quality & P1_QUALITY_OUT_OF_RANGE) != 0u);
+    CHECK(values.level_mm > 10000);
+
+    rates.out_of_range_pct = 0u;
+    rates.spike_pct = 100u;
+    CHECK(p1_simulator_sample(&sim, UINT64_C(200000000), &values) == 0);
+    CHECK(p1_simulator_apply_faults(&sim, 3u, &rates, &values) == 0);
+    CHECK((values.quality & P1_QUALITY_INJECTED_NOISE) != 0u);
+    CHECK(values.level_mm > 2500);
+    return 0;
+}
+
+static int test_stuck_fault_repeats_previous_emitted_value(void)
+{
+    p1_simulator_t sim;
+    p1_sensor_values_t first;
+    p1_sensor_values_t second;
+    p1_fault_rates_t no_faults = {0u, 0u, 0u, 0u};
+    p1_fault_rates_t stuck = {0u, 0u, 100u, 0u};
+
+    CHECK(p1_simulator_init(&sim, 23u, "flood_rise") == 0);
+    CHECK(p1_simulator_sample(&sim, 0, &first) == 0);
+    CHECK(p1_simulator_apply_faults(&sim, 1u, &no_faults, &first) == 0);
+    CHECK(p1_simulator_sample(&sim, UINT64_C(10000000000), &second) == 0);
+    CHECK(p1_simulator_apply_faults(&sim, 2u, &stuck, &second) == 0);
+    CHECK(second.level_mm == first.level_mm);
+    return 0;
+}
+
+static int test_fault_probability_is_bounded(void)
+{
+    p1_simulator_t sim;
+    p1_sensor_values_t values;
+    p1_fault_rates_t invalid = {101u, 0u, 0u, 0u};
+
+    CHECK(p1_simulator_init(&sim, 1u, "normal") == 0);
+    CHECK(p1_simulator_sample(&sim, 0, &values) == 0);
+    CHECK(p1_simulator_apply_faults(&sim, 1u, &invalid, &values) != 0);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_same_seed_repeats_five_channels() == 0);
     CHECK(test_flood_rise_endpoints_and_flash() == 0);
     CHECK(test_unknown_scenario_is_rejected() == 0);
+    CHECK(test_fault_injection_flags_invalid_readings() == 0);
+    CHECK(test_stuck_fault_repeats_previous_emitted_value() == 0);
+    CHECK(test_fault_probability_is_bounded() == 0);
     puts("PASS sensor logic tests");
     return 0;
 }
