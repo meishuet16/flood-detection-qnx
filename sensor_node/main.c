@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include "p1_options.h"
+#include "p1_cpb.h"
 #include "p1_runtime.h"
 #include "ringbuf.h"
 #include "shared_state.h"
@@ -279,9 +280,9 @@ int main(int argc, char **argv)
         return 1;
     }
     wd_init();
+    if (app.mode == MODE_BASELINE) p1_cpb_init();
 
     for (i = 0; i < thread_count; ++i) {
-        if (i == 5u && thread_count == 5u) continue;
         error = start_thread(&threads[i], &app);
         if (error != 0) {
             fprintf(stderr, "THREAD_CREATE_FAIL role=%s error=%d\n",
@@ -304,11 +305,17 @@ int main(int argc, char **argv)
         return 1;
     }
     deadline_ns += (uint64_t)app.duration_s * UINT64_C(1000000000);
-    while (monotonic_ns() < deadline_ns) {
+    for (;;) {
+        uint64_t current_ns = monotonic_ns();
         struct pollfd descriptor;
         int timeout_ms = 100;
         int polled;
 
+        if (current_ns == 0u) {
+            p1_runtime_fail(errno == 0 ? EIO : errno);
+            break;
+        }
+        if (current_ns >= deadline_ns) break;
         descriptor.fd = STDIN_FILENO;
         descriptor.events = POLLIN;
         descriptor.revents = 0;

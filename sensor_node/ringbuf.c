@@ -11,6 +11,7 @@ static sensor_rec_t records[RB_CAPACITY];
 static unsigned head;
 static unsigned count;
 static uint32_t overwrite_count;
+static uint64_t event_generation;
 static pthread_mutex_t rb_mutex;
 static pthread_cond_t rb_changed;
 static pthread_once_t rb_once = PTHREAD_ONCE_INIT;
@@ -46,6 +47,7 @@ static void initialize_ringbuf(void)
     head = 0u;
     count = 0u;
     overwrite_count = 0u;
+    event_generation = 0u;
     rb_init_error = 0;
 }
 
@@ -200,4 +202,77 @@ int rb_wait_next(sensor_rec_t *out, uint32_t *last_seq,
             return -1;
         }
     }
+}
+
+int rb_signal_event(void)
+{
+    int error;
+
+    if (rb_init() != 0) {
+        errno = EIO;
+        return -1;
+    }
+    error = pthread_mutex_lock(&rb_mutex);
+    if (error != 0) {
+        errno = error;
+        return -1;
+    }
+    ++event_generation;
+    error = pthread_cond_broadcast(&rb_changed);
+    if (error != 0) {
+        (void)pthread_mutex_unlock(&rb_mutex);
+        errno = error;
+        return -1;
+    }
+    error = pthread_mutex_unlock(&rb_mutex);
+    if (error != 0) {
+        errno = error;
+        return -1;
+    }
+    return 0;
+}
+
+int rb_wait_event(uint64_t *generation, const _Atomic int *stop)
+{
+    struct timespec deadline;
+    int error;
+
+    if (generation == NULL || rb_init() != 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    error = next_deadline(&deadline);
+    if (error != 0) {
+        errno = error;
+        return -1;
+    }
+    error = pthread_mutex_lock(&rb_mutex);
+    if (error != 0) {
+        errno = error;
+        return -1;
+    }
+    while (*generation == event_generation &&
+           !(stop != NULL && atomic_load_explicit(stop, memory_order_acquire))) {
+        error = pthread_cond_timedwait(&rb_changed, &rb_mutex, &deadline);
+        if (error == ETIMEDOUT) {
+            (void)pthread_mutex_unlock(&rb_mutex);
+            return 1;
+        }
+        if (error != 0) {
+            (void)pthread_mutex_unlock(&rb_mutex);
+            errno = error;
+            return -1;
+        }
+    }
+    if (stop != NULL && atomic_load_explicit(stop, memory_order_acquire)) {
+        (void)pthread_mutex_unlock(&rb_mutex);
+        return 1;
+    }
+    *generation = event_generation;
+    error = pthread_mutex_unlock(&rb_mutex);
+    if (error != 0) {
+        errno = error;
+        return -1;
+    }
+    return 0;
 }

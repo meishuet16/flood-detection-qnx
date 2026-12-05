@@ -17,4 +17,8 @@ uint32_t rb_overwrites(void);
 int rb_wait_next(sensor_rec_t *out, uint32_t *last_seq,
                  const _Atomic int *stop, uint32_t *skipped);
 
+/* Baseline CP-B wake-up event; uses the existing ring-buffer condition variable. */
+int rb_signal_event(void);
+int rb_wait_event(uint64_t *generation, const _Atomic int *stop);
+
 #endif

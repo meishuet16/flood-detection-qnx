@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include "p1_runtime.h"
+#include "p1_cpb.h"
 #include "p1_options.h"
 #include "p1_sensor_logic.h"
 #include "ringbuf.h"
@@ -147,7 +148,14 @@ void *sampler_thread(void *argument)
             rec.hum_dpct = values.hum_dpct;
             rec.quality = values.quality;
             rec.risk = 0u;
-            rb_push(&rec);
+            if (app->mode == MODE_BASELINE) {
+                if (p1_cpb_publish_split(&rec) != 0) {
+                    p1_runtime_fail(errno == 0 ? EIO : errno);
+                    break;
+                }
+            } else {
+                rb_push(&rec);
+            }
             wd_kick(WD_SAMPLER);
 
             if (previous_sample_ns != 0u) {

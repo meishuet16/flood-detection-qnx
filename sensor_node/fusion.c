@@ -1,6 +1,8 @@
 #include "app.h"
 
 #include "p1_runtime.h"
+#include "p1_cpb.h"
+#include "p1_fusion_metrics.h"
 #include "p1_sensor_logic.h"
 #include "ringbuf.h"
 #include "shared_state.h"
@@ -8,8 +10,16 @@
 
 #include <errno.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <time.h>
+
+static _Atomic uint64_t detected_races;
+
+uint64_t p1_fusion_race_count(void)
+{
+    return atomic_load_explicit(&detected_races, memory_order_acquire);
+}
 
 static uint64_t monotonic_ns(void)
 {
@@ -51,10 +61,12 @@ void *fusion_thread(void *argument)
     uint64_t records_processed = 0u;
     uint64_t skipped_records = 0u;
     uint64_t invalid_records = 0u;
+    uint64_t event_generation = 0u;
 
     if (app == NULL || p1_thread_startup("fusion", PRIO_FUSION) != 0) {
         return NULL;
     }
+    atomic_store_explicit(&detected_races, 0u, memory_order_release);
     if (rb_init() != 0) {
         p1_runtime_fail(EIO);
         return NULL;
@@ -64,9 +76,33 @@ void *fusion_thread(void *argument)
     while (!atomic_load_explicit(&app->stop, memory_order_acquire)) {
         sensor_rec_t rec;
         uint32_t skipped = 0u;
-        int received = rb_wait_next(&rec, &last_seq, &app->stop, &skipped);
-        uint64_t now_ns = monotonic_ns();
+        int received;
+        uint64_t now_ns;
         p1_fusion_result_t result;
+
+        if (app->mode == MODE_BASELINE) {
+            received = rb_wait_event(&event_generation, &app->stop);
+            if (received == 0) {
+                uint32_t seq_level;
+                uint32_t seq_rain;
+                int consistent = p1_cpb_snapshot(&rec, &seq_level, &seq_rain);
+
+                if (consistent < 0) {
+                    p1_runtime_fail(errno == 0 ? EIO : errno);
+                    break;
+                }
+                if (consistent == 0) {
+                    atomic_fetch_add_explicit(&detected_races, 1u,
+                                              memory_order_release);
+                    wd_kick(WD_FUSION);
+                    continue;
+                }
+                last_seq = rec.seq;
+            }
+        } else {
+            received = rb_wait_next(&rec, &last_seq, &app->stop, &skipped);
+        }
+        now_ns = monotonic_ns();
 
         if (now_ns == 0u) {
             p1_runtime_fail(errno == 0 ? EIO : errno);
@@ -108,5 +144,7 @@ void *fusion_thread(void *argument)
             (unsigned long long)records_processed,
             (unsigned long long)skipped_records,
             (unsigned long long)invalid_records);
+    fprintf(stderr, "RACE_DETECTED count=%llu\n",
+            (unsigned long long)p1_fusion_race_count());
     return NULL;
 }

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define CHECK(expr) do { \
     if (!(expr)) { \
@@ -60,6 +61,15 @@ static void *snapshot_reader_thread(void *argument)
     return NULL;
 }
 
+static void *signal_after_delay(void *unused)
+{
+    struct timespec delay = {0, 10000000L};
+    (void)unused;
+    (void)nanosleep(&delay, NULL);
+    (void)rb_signal_event();
+    return NULL;
+}
+
 static int test_init_empty_wrap_and_overwrite(void)
 {
     sensor_rec_t rec;
@@ -109,11 +119,24 @@ static int test_concurrent_reader_never_observes_a_torn_record(void)
     return 0;
 }
 
+static int test_event_wait_uses_condition_variable(void)
+{
+    pthread_t signaler;
+    uint64_t generation = 0u;
+
+    CHECK(pthread_create(&signaler, NULL, signal_after_delay, NULL) == 0);
+    CHECK(rb_wait_event(&generation, NULL) == 0);
+    CHECK(pthread_join(signaler, NULL) == 0);
+    CHECK(generation == 1u);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_init_empty_wrap_and_overwrite() == 0);
     CHECK(test_next_reader_gets_oldest_retained_record_and_gap() == 0);
     CHECK(test_concurrent_reader_never_observes_a_torn_record() == 0);
+    CHECK(test_event_wait_uses_condition_variable() == 0);
     puts("PASS ring buffer tests");
     return 0;
 }
