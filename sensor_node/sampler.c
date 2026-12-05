@@ -70,8 +70,10 @@ void *sampler_thread(void *argument)
         return NULL;
     }
 
+    /* PRIO_INHERIT selects the process's initial priority on QNX (10 here),
+       which would demote this priority-20 receiver after its first timer pulse. */
     SIGEV_PULSE_INIT(&event, p1_runtime_connection_id(),
-                     SIGEV_PULSE_PRIO_INHERIT, PULSE_TIMER, 0);
+                     PRIO_SAMPLER, PULSE_TIMER, 0);
     if (timer_create(CLOCK_MONOTONIC, &event, &timer) == -1) {
         p1_runtime_fail(errno);
         return NULL;

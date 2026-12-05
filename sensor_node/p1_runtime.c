@@ -50,7 +50,7 @@ int p1_runtime_request_shutdown(void)
     if (connection_id == -1) {
         return -ENOTCONN;
     }
-    if (MsgSendPulse(connection_id, SIGEV_PULSE_PRIO_INHERIT,
+    if (MsgSendPulse(connection_id, PRIO_SAMPLER,
                      PULSE_SHUTDOWN, 0) == -1) {
         return -errno;
     }
