@@ -372,6 +372,11 @@ int p1_fusion_update(p1_fusion_state_t *state, const p1_sample_view_t *sample,
 
     previously_valid = state->has_valid_sample;
     previous_valid_ts = state->last_valid_ts_ns;
+    if (previously_valid && sample->sample_ts_ns > previous_valid_ts &&
+        sample->sample_ts_ns - previous_valid_ts <= UINT64_C(1000000000) &&
+        sample->level_mm - state->last_valid_level_mm >= 200) {
+        out->anomaly_rise = 1;
+    }
     if (state->risk != P1_RISK_CRITICAL && previously_valid &&
         sample->sample_ts_ns > previous_valid_ts &&
         sample->sample_ts_ns - previous_valid_ts > P1_STALE_LIMIT_NS) {

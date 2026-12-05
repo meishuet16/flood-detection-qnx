@@ -95,6 +95,7 @@ typedef struct {
     int sequence_gap;
     int jump_pending;
     int jump_confirmed;
+    int anomaly_rise;
     uint64_t jump_confirmation_delay_ns;
     int32_t filtered_level_mm;
     int has_filtered_level;

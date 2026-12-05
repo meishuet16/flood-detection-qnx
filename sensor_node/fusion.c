@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include "p1_runtime.h"
+#include "p1_anomaly.h"
 #include "p1_cpb.h"
 #include "p1_fusion_metrics.h"
 #include "p1_sensor_logic.h"
@@ -115,6 +116,7 @@ void *fusion_thread(void *argument)
         if (received == 0) {
             p1_sample_view_t sample;
             alarm_state_t alarm;
+            p1_risk_t previous_risk = state.risk;
 
             sample.seq = rec.seq;
             sample.sample_ts_ns = rec.sample_ts_ns;
@@ -131,12 +133,24 @@ void *fusion_thread(void *argument)
             ++records_processed;
             skipped_records += skipped;
             if (!result.raw_valid) ++invalid_records;
+            publish_if_changed(&state, &last_published, &latest);
+            if (result.anomaly_rise ||
+                (previous_risk != P1_RISK_CRITICAL &&
+                 result.risk == P1_RISK_CRITICAL)) {
+                if (p1_anomaly_send(rec.level_mm) == 0) {
+                    fprintf(stderr, "PULSE seq=%u level_mm=%d\n",
+                            rec.seq, rec.level_mm);
+                } else {
+                    fprintf(stderr, "PULSE_FAIL seq=%u\n", rec.seq);
+                }
+            }
         } else if (p1_fusion_timeout(&state, now_ns, &result) != 0) {
             p1_runtime_fail(EINVAL);
             break;
+        } else {
+            publish_if_changed(&state, &last_published, &latest);
         }
 
-        publish_if_changed(&state, &last_published, &latest);
         wd_kick(WD_FUSION);
     }
     fprintf(stderr,

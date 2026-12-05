@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include "p1_options.h"
+#include "p1_anomaly.h"
 #include "p1_cpb.h"
 #include "p1_runtime.h"
 #include "ringbuf.h"
@@ -229,6 +230,13 @@ static void request_sampler_shutdown(void)
     if (error < 0) p1_runtime_fail(-error);
 }
 
+static void close_anomaly_connection(void)
+{
+    int error = p1_anomaly_close();
+
+    if (error < 0) p1_runtime_fail(-error);
+}
+
 int main(int argc, char **argv)
 {
     app_cfg_t app;
@@ -290,6 +298,7 @@ int main(int argc, char **argv)
             atomic_store_explicit(&app.stop, 1, memory_order_release);
             request_sampler_shutdown();
             (void)join_started_threads(threads, thread_count);
+            close_anomaly_connection();
             (void)p1_runtime_destroy_channel();
             return 1;
         }
@@ -301,6 +310,7 @@ int main(int argc, char **argv)
         atomic_store_explicit(&app.stop, 1, memory_order_release);
         request_sampler_shutdown();
         (void)join_started_threads(threads, thread_count);
+        close_anomaly_connection();
         (void)p1_runtime_destroy_channel();
         return 1;
     }
@@ -338,6 +348,7 @@ int main(int argc, char **argv)
     atomic_store_explicit(&app.stop, 1, memory_order_release);
     request_sampler_shutdown();
     join_error = join_started_threads(threads, thread_count);
+    close_anomaly_connection();
     if (p1_runtime_destroy_channel() != 0) {
         fprintf(stderr, "SHUTDOWN_FAIL channel cleanup\n");
         return 1;
