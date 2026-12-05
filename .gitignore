@@ -1,0 +1,24 @@
+# Local build and run output
+/build/
+/logs/
+/traces/
+
+# QNX target binaries and intermediates
+*.o
+*.a
+*.so
+*.kev
+*.core
+/sensor_node/tests/.build/
+
+# Machine-local configuration, credentials, and VM data
+config.local.json
+.env
+.env.*
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+/.local/
+/targets/
