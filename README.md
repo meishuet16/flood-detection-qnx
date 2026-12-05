@@ -1,153 +1,136 @@
 # Smart Flood Detection QNX
 
-A real-time, context-aware flood early-warning prototype developed for **SCSE3143 — Ubiquitous Computing**, Faculty of Computing, Universiti Teknologi Malaysia (UTM).
+**SCSE3143-02 Ubiquitous Computing · Universiti Teknologi Malaysia (UTM)**
 
-![QNX](https://img.shields.io/badge/RTOS-QNX%20Neutrino%208.0-blue)
-![Language](https://img.shields.io/badge/Language-C%20%7C%20Python-informational)
-![Platform](https://img.shields.io/badge/Platform-x86__64%20VirtualBox-lightgrey)
+![QNX](https://img.shields.io/badge/RTOS-QNX%208.0-blue)
+![C](https://img.shields.io/badge/Language-C%20%7C%20Python-lightgrey)
+![SIL](https://img.shields.io/badge/Platform-VirtualBox%20SIL-blue)
 ![Status](https://img.shields.io/badge/Status-Integration%20in%20progress-orange)
-![SDGs](https://img.shields.io/badge/SDGs-11%20%26%2013-green)
 
-## Overview
+## 1. What is this project?
 
-The project adapts a published multi-sensor IoT flood-monitoring architecture into a QNX software-in-the-loop (SIL) system. Simulated environmental readings are processed at the edge to detect changing flood risk, publish local alarm states and support remote monitoring.
+Our system simulates a flood early-warning station. It collects environmental readings, checks whether a flood is developing, and determines when a simulated siren, pump or floodgate should respond.
 
-It focuses on two interacting concurrency problems: priority inversion and inconsistent sensor snapshots. The prototype is designed to preserve local safety decisions independently of the telemetry service.
+The project is adapted from [Flood Tracker (Al Amin et al., 2026)](https://doi.org/10.1109/PECCII70991.2026.11661865), a published multi-sensor IoT flood-monitoring application.
 
-- **SDG 11:** Sustainable Cities and Communities — disaster preparedness and early warning.
-- **SDG 13:** Climate Action — resilience to flood-related hazards.
+It supports **SDG 11 (Sustainable Cities and Communities)** and **SDG 13 (Climate Action)** by demonstrating how timely local warnings can support disaster preparedness.
 
-This is an academic simulation, not a certified flood forecasting or physical actuator-control system.
+Everything runs in a QNX virtual machine using Software-in-the-Loop (SIL). No physical sensors or actuators are required.
 
-## System architecture
-
-The following diagram describes the intended integrated architecture. P1 is implemented and independently tested; the remaining production modules require integration.
+## 2. How does it work?
 
 ```mermaid
-flowchart LR
-    subgraph SN["QNX: sensor_node"]
-        S["Sampler · 100 ms"] --> R["32-record ring buffer"]
-        R --> F["Fusion and risk assessment"]
-        F --> A["Shared alarm state"]
-        A --> C["Actuator controller"]
-        W["Watchdog"] --> A
-        F --> U["Uplink / anomaly queue"]
-        S -. "Heartbeat" .-> W
-        F -. "Heartbeat" .-> W
-        U -. "Heartbeat" .-> W
-    end
-    C --> O["Simulated siren / pump / gate"]
-    U -->|"Native IPC and pulses"| B["QNX: ipc_security_broker"]
-    B -->|"Snapshot / event"| T["QNX: telemetry_genai_client"]
-    T -->|"JSON over UDP"| D["Host dashboard"]
+flowchart TD
+    S["Five simulated sensors"] --> F["Check readings and calculate flood risk"]
+    F --> A["Local alarm and simulated actuators"]
+    F --> B["IPC security broker"]
+    B --> T["Telemetry client"]
+    T --> D["Host dashboard"]
 ```
 
-| Component | Responsibility |
+Every 100 ms, the sensor node generates water level, rainfall, water flow, temperature and humidity readings. It filters unreliable readings and determines the current risk level.
+
+| Risk level | Meaning |
 | --- | --- |
-| Sensor node | Periodic sampling, validation, filtering, risk classification, local safety control |
-| IPC security broker | Message validation, sequence/freshness checks, replies and anomaly events |
-| Telemetry client | Aggregation, host communication, fault injection and monitoring |
-| Host dashboard | Visualization and analysis; no actuator authority |
+| NORMAL | Conditions are safe for routine monitoring |
+| ADVISORY | Water level is elevated or rising quickly |
+| WARNING | Flood risk is high |
+| CRITICAL | Validated water level reaches the critical threshold |
+| DEGRADED | Sensor data or a safety-critical component is unreliable |
 
-## Features
+The local alarm path is designed to continue operating even if the broker or dashboard becomes unavailable.
 
-### Implemented in P1
+## 3. System modules
 
-- Five deterministic simulated channels: water level, rainfall, flow, temperature and humidity.
-- QNX monotonic 100 ms timer using pulses with explicit sampler priority.
-- Normal, rising-flood, flash-flood and sampler-stall scenarios.
-- Spike, missing, stuck and out-of-range fault injection.
-- Five-sample median filter, validity checks, hysteresis and confirmed-raw critical detection.
-- Immutable sequence numbers and timestamps; synchronized circular buffer.
-- Uplink with bounded `MsgSend`, approximately one-second reconnect attempts, queued anomaly pulses and watchdog heartbeat calls.
-- Controlled CP-B experiments, CP-A uplink hooks, CSV logging and QNX application tracing.
-
-### Intended integrated features
-
-- P2 safety actuator and watchdog, with a 20 ms sample-to-output deadline target.
-- P3 production broker, shared message/CRC/token/logger contracts and eight rejection-code tests.
-- P4 telemetry, dashboard, fault harness and integrated timing experiments.
-
-## Flood-risk states
-
-| State | Main condition / behavior |
-| --- | --- |
-| NORMAL | Routine monitoring |
-| ADVISORY | Filtered water level ≥150 cm or rapid rise ≥5 cm in one second |
-| WARNING | Filtered level ≥200 cm, or ≥170 cm with rainfall ≥30 mm/h |
-| CRITICAL | Validated raw level ≥250 cm; manual acknowledgement and recovery threshold required to clear |
-| DEGRADED | Invalid/stale sensing or safety watchdog fault; conservative warning behavior |
-
-The thresholds are simulation design parameters. Recovery uses hysteresis and validity rules; actual safety output and acknowledgement behavior require P2 integration.
-
-## Concurrency experiments
-
-| Problem | Baseline | Resolution |
+| Member | Module | Main responsibility |
 | --- | --- | --- |
-| CP-A — Priority inversion | Long workload inside the alarm-state lock, with competing medium-priority execution | Priority inheritance and copy-only critical sections; a separate PI-only mode isolates the effects |
-| CP-B — Inconsistent snapshots | Deliberate split updates and out-of-order message attempts | Synchronized immutable records, preserved sequence numbers and broker ordering checks |
+| P1 | Sensor node | Simulated sensors, timer, filtering, ring buffer, uplink and race-condition experiment |
+| P2 | Actuator and watchdog | Safety responses, shared alarm state and priority-inversion experiment |
+| P3 | IPC security broker | Shared contracts, native QNX messaging, CRC, token and access checks |
+| P4 | Telemetry and fault injection | Host dashboard, stress tests, timing analysis and experiment coordination |
 
-## Independent QNX results
+The planned system uses three separate QNX processes: `sensor_node`, `ipc_security_broker` and `telemetry_genai_client`. The actuator and watchdog run as threads inside the sensor node.
 
-P1 experiments were executed on QNX SDP 8.0 x86-64 in Oracle VirtualBox (1 vCPU, 1 GiB RAM). The six corrected CP-B runs used the same binary at implementation revision [`5b3e883`](../../commit/5b3e883), seed 42 and the `flood_rise` scenario.
+## 4. What we are investigating
 
-| Metric | Baseline | Resolution |
+Two concurrency problems are demonstrated under baseline and resolution modes.
+
+| Problem | What goes wrong? | How we address it |
+| --- | --- | --- |
+| CP-A: Priority inversion | A low-priority thread holds a lock needed by an urgent task while another thread delays it. | Priority inheritance and shorter critical sections. Compare baseline, PI-only and resolution. |
+| CP-B: Race condition | The reader sees sensor fields from different samples while a record is being updated. | Mutex-protected complete records, a ring buffer and sequence validation. Compare baseline and resolution. |
+
+The actuator's design target is a **20 ms response from the triggering sample to simulated output**. This must be verified with the integrated system, not assumed from thread priority alone.
+
+## 5. Assignment requirements
+
+The following sections map the project to the lecturer's three assignment phases.
+
+| Phase | Required work | Project approach |
+| --- | --- | --- |
+| 1. Application and concurrency | Published UbiComp application, SDG, IoT edge layer, security, functional/non-functional requirements, Ti/Ci/Di/Pi, one concurrency paper per member and two interacting problems | Flood Tracker adaptation, five sensors, simulated actuators, IPC integrity/access checks, CP-A and CP-B |
+| 2. RTOS comparison | At least three RTOSs supported by at least three articles; compare scheduling, memory protection, IPC, fault tolerance, timing and solutions to both problems | QNX Neutrino, FreeRTOS and µC/OS-II; comparative matrix in the technical report |
+| 3. QNX SIL implementation | Multi-process and multi-threaded C/C++ prototype, baseline and resolution runs, timing verification | QNX timers, POSIX threads, mutexes, condition variables, native IPC, pulses, fault injection and .kev traces or high-resolution timestamps |
+
+### Real-time task design
+
+| Task | Period / release | CPU budget (Ci) | Deadline (Di) | Priority (Pi) |
+| --- | --- | ---: | ---: | ---: |
+| Sampler | 100 ms | 5 ms | 50 ms | 20 |
+| Fusion | 100 ms nominal, new sample | 4 ms | 20 ms | 28 |
+| Actuator | Event-driven | 2 ms | 20 ms | 30 |
+| Watchdog | 250 ms | 1 ms | 100 ms | 24 |
+| Uplink | 100 ms | 3 ms | 100 ms | 15 |
+| Broker | Event-driven | 3 ms | 30 ms | 25 nominal |
+| Telemetry | 1 s | 50 ms | 500 ms | 10 |
+
+These are group design budgets, not measured or proven worst-case execution times. Final timing analysis must include blocking, arrival bounds and actual execution evidence.
+
+### Assessment deliverables (20%)
+
+| Deliverable | Marks | Required submission |
+| --- | ---: | --- |
+| Technical report | 10% | PDF, approximately 15–20 pages excluding appendices; application, literature, RTOS comparison, implementation and results |
+| Presentation and SIL demo | 3% | 6–8 minute video; all four members narrate with faces visible; live baseline/resolution and timing demonstration |
+| QNX SIL code | 3% | Integrated source code, Makefile, profiler traces and balanced Git contributions |
+| Group reflection | 2% | 500–1,000 words using Gibbs' model, including individual reflections and group synthesis |
+| Forum Q&A | 2% | Each member posts at least one meaningful question and one thoughtful response |
+
+The report also includes references, AI usage declaration and author contribution matrix. Submit the required materials through UTM e-learning.
+
+## 6. Current test results
+
+The P1 implementation was tested on an actual QNX 8.0 x86-64 virtual target with one vCPU and 1 GiB RAM.
+
+CP-B was tested using six 60-second runs, with the same seed, scenario and corrected implementation revision (`5b3e883`).
+
+| Result | Baseline | Resolution |
 | --- | ---: | ---: |
-| Runs × duration | 3 × 60 s | 3 × 60 s |
 | Samples processed | 1,800 | 1,800 |
-| Inconsistent snapshot detections | 1,800 | 0 |
-| Deliberate out-of-order attempts | 900 | 0 |
-| Wrong state transitions | 0 | 0 |
-| Sample / fusion sequence gaps | 0 | 0 |
-| Timer overruns / logger drops | 0 / 0 | 0 / 0 |
+| Inconsistent snapshots | 1,800 | 0 |
+| Out-of-order attempts | 900 | 0 |
+| Wrong risk transitions | 0 | 0 |
+| Sequence gaps | 0 | 0 |
+| Timer overruns | 0 | 0 |
 
-Additional observations:
+The separate ten-minute ring-buffer test processed 6,000 records without skipped samples. Mean sampling intervals in the six CP-B runs were within 0.003 ms of 100 ms, although the maximum observed interval spread was 69.589 ms.
 
-- Mean sampling intervals were within 0.003 ms of the 100 ms target across the six runs; maximum observed jitter (interval spread) was 69.589 ms.
-- The 600-second ring-buffer soak consumed 6,000 records with no skipped samples and 5,968 expected rolling overwrites.
-- The separate QNX fake-broker test verified `E_REPLAY` for an older sequence and exercised timeout/reconnect behavior.
-- A genuine P1 application `.kev` trace and live `pidin` output were captured. A System Profiler screenshot was not saved.
+**Current status:** P1 has passed independent tests. The six runs used temporary P2/P3 stubs, with no production broker. Out-of-order attempts are not broker rejection counts. Separate fake-broker tests exercised replay rejection and reconnect behavior. A real application trace was captured. Full-system CP-A, production IPC, watchdog, dashboard and the 20 ms actuator deadline still require integrated verification.
 
-**Verification boundary:** The six runs used temporary P2/P3 stubs and no production broker. Out-of-order attempts are not broker rejection counts. The CP-A check covered only P1 uplink hooks. Neither the integrated 20 ms deadline nor the full-system security/fault acceptance has been established. VM observations are not a WCET guarantee.
+See [P1 test results and acceptance status](sensor_node/tests/P1_TRACEABILITY.md) for the complete evidence index.
 
-## Repository structure
+## 7. How to build and run
 
-```text
-flood-detection-qnx/
-├── README.md
-└── sensor_node/
-    ├── main.c / app.h
-    ├── sampler.c
-    ├── fusion.c
-    ├── ringbuf.c / ringbuf.h
-    ├── uplink.c
-    ├── p1_*.c / p1_*.h
-    └── tests/
-        ├── P1_HANDOFF.md
-        ├── P1_TRACEABILITY.md
-        ├── analyze_cpb.py
-        └── QNX and focused C test sources
-```
-
-The planned integrated repository also includes `common/`, `broker/`, `telemetry/`, `host/` and the top-level Makefile. These are not part of the verified P1 snapshot.
-
-## Getting started
-
-### Prerequisites
-
-- QNX SDP 8.0 with the appropriate development license and `qcc` compiler.
-- An x86-64 QNX virtual target; the tested configuration uses VirtualBox.
-- QNX Momentics for System Profiler inspection.
-- Python 3 for CP-B analysis and planned host-side tooling.
+Requirements: QNX SDP 8.0 with `qcc`, a QNX x86-64 virtual target, Momentics for trace inspection, and Python 3 for analysis.
 
 ```bash
 git clone https://github.com/meishuet16/flood-detection-qnx.git
 cd flood-detection-qnx
 ```
 
-For independent P1 build, deployment and testing, follow the [P1 handoff guide](sensor_node/tests/P1_HANDOFF.md). It documents the required local test stubs, compiler flags, commands and integration interfaces. The ignored local stubs and generated evidence are not distributed in Git, so a fresh clone alone cannot reproduce the mock-backed executable without preparing those dependencies.
+The [P1 build and run guide](sensor_node/tests/P1_HANDOFF.md) contains the actual compiler, deployment and test commands. The independent executable requires locally prepared test stubs, which are not included in Git.
 
-After building and deploying the P1 test executable to the QNX target, representative commands are:
+Once the executable has been built and deployed to the QNX target, run:
 
 ```sh
 ./sensor_node --mode=resolution --duration=5 --seed=42 --scenario=normal --log=/tmp/p1-normal
@@ -155,31 +138,27 @@ After building and deploying the P1 test executable to the QNX target, represent
 ./sensor_node --mode=resolution --duration=60 --seed=42 --scenario=flood_rise --log=/tmp/p1-resolution
 ```
 
-For the complete group system, the intended build command is `make all` after the production shared contracts, Makefile and member modules are available. Start the broker, sensor node and telemetry client in that order. Do not link local test stubs into the production build.
+The integrated build will use `make all` when the production modules and shared Makefile are available. The current repository is not yet a complete production build.
 
-## Team responsibilities and integration
+## 8. Repository and team workflow
 
-| Role | Assigned scope |
+| Location | Contents |
 | --- | --- |
-| P1 | Edge sensing, context awareness, ring buffer, uplink and CP-B |
-| P2 | Safety actuator, watchdog, shared state and controlled CP-A |
-| P3 | IPC security gateway, common contracts and top-level build |
-| P4 | Telemetry, dashboard, fault injection, analysis and integrated experiments |
+| `sensor_node/` | Sensor node source code |
+| `sensor_node/tests/` | Tests, analysis script and integration guides |
+| `common/`, `broker/` | Planned shared contracts and IPC server |
+| `telemetry/`, `host/` | Planned telemetry and host dashboard |
 
-Development takes place on member branches. Review changes through pull requests, preserve meaningful commit history and verify the integrated QNX build before merging production changes. Keep credentials, license files, private keys, VM images, temporary stubs and generated build artifacts out of Git.
+Each member develops on their own branch and contributes meaningful commits. Review integration changes through pull requests and preserve individual commit history. The group target is at least 10 meaningful commits per member. Keep SDKs, credentials, temporary stubs, VM images and generated binaries out of Git.
 
-### P1 documentation
+## 9. Documentation and references
 
-- [Acceptance traceability and measured results](sensor_node/tests/P1_TRACEABILITY.md)
-- [Build, execution and integration handoff](sensor_node/tests/P1_HANDOFF.md)
-- [CP-B reference analysis](sensor_node/tests/analyze_cpb.py)
-- [P1 development history through the tested handoff](https://github.com/meishuet16/flood-detection-qnx/compare/d8655b6...205ccf6)
-
-Raw experimental evidence is retained locally under `sensor_node/tests/.build/evidence/`; the traceability document indexes the available files and their verification scope.
-
-## References
-
-- Al Amin et al. (2026). *A Multi-Sensor IoT Architecture for Resilient Flood Forecasting: Integrating Real-Time Data Fusion and Cloud-Based Alerting.* [DOI](https://doi.org/10.1109/PECCII70991.2026.11661865)
-- Sun et al. (2019). *Disclosing and Locating Concurrency Bugs of Interrupt-Driven IoT Programs.* [DOI](https://doi.org/10.1109/JIOT.2019.2925291)
+- [P1 build and integration handoff](sensor_node/tests/P1_HANDOFF.md)
+- [P1 requirements and QNX test evidence](sensor_node/tests/P1_TRACEABILITY.md)
+- [CP-B analysis script](sensor_node/tests/analyze_cpb.py)
+- [Flood Tracker — base research paper](https://doi.org/10.1109/PECCII70991.2026.11661865)
+- [Sun et al. — concurrency bugs in interrupt-driven IoT programs](https://doi.org/10.1109/JIOT.2019.2925291)
 - [QNX SDP 8.0 documentation](https://www.qnx.com/developers/docs/8.0/)
-- [United Nations SDG 11](https://sdgs.un.org/goals/goal11) and [SDG 13](https://sdgs.un.org/goals/goal13)
+- [SDG 11](https://sdgs.un.org/goals/goal11) and [SDG 13](https://sdgs.un.org/goals/goal13)
+
+Academic prototype for coursework; not a certified flood-warning system.
