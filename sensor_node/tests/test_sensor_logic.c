@@ -324,6 +324,24 @@ static int test_rise_rate_triggers_advisory_without_high_absolute_level(void)
     return 0;
 }
 
+static int test_fusion_timeout_marks_data_degraded_without_new_record(void)
+{
+    p1_fusion_state_t state;
+    p1_fusion_result_t result;
+
+    p1_fusion_init(&state, 0);
+    feed_level(&state, 1u, 0, 1000, 0, &result);
+    CHECK(p1_fusion_timeout(&state, P1_STALE_LIMIT_NS + 1u, &result) == 0);
+    CHECK(result.risk == P1_RISK_DEGRADED);
+
+    p1_fusion_init(&state, 0);
+    feed_level(&state, 1u, 0, 2600, 0, &result);
+    CHECK(result.risk == P1_RISK_CRITICAL);
+    CHECK(p1_fusion_timeout(&state, P1_STALE_LIMIT_NS + 1u, &result) == 0);
+    CHECK(result.risk == P1_RISK_CRITICAL);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_same_seed_repeats_five_channels() == 0);
@@ -338,6 +356,7 @@ int main(void)
     CHECK(test_degraded_state_requires_five_valid_samples_to_recover() == 0);
     CHECK(test_risk_entry_hysteresis_and_critical_ack() == 0);
     CHECK(test_rise_rate_triggers_advisory_without_high_absolute_level() == 0);
+    CHECK(test_fusion_timeout_marks_data_degraded_without_new_record() == 0);
     puts("PASS sensor logic tests");
     return 0;
 }

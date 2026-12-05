@@ -1,0 +1,112 @@
+#include "app.h"
+
+#include "p1_runtime.h"
+#include "p1_sensor_logic.h"
+#include "ringbuf.h"
+#include "shared_state.h"
+#include "watchdog.h"
+
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <time.h>
+
+static uint64_t monotonic_ns(void)
+{
+    struct timespec now;
+
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        return 0;
+    }
+    return (uint64_t)now.tv_sec * UINT64_C(1000000000) +
+           (uint64_t)now.tv_nsec;
+}
+
+static risk_t shared_risk(p1_risk_t risk)
+{
+    return (risk_t)risk;
+}
+
+static void publish_if_changed(p1_fusion_state_t *state,
+                               p1_risk_t *last_published,
+                               const sensor_rec_t *cause)
+{
+    if (state->risk == *last_published) {
+        return;
+    }
+    shared_state_publish(shared_risk(state->risk), cause->seq,
+                         cause->sample_ts_ns, cause->level_mm);
+    fprintf(stderr, "STATE seq=%u risk=%u level_mm=%d\n", cause->seq,
+            (unsigned)state->risk, cause->level_mm);
+    *last_published = state->risk;
+}
+
+void *fusion_thread(void *argument)
+{
+    app_cfg_t *app = argument;
+    p1_fusion_state_t state;
+    p1_risk_t last_published = P1_RISK_NORMAL;
+    sensor_rec_t latest = {0};
+    uint32_t last_seq = 0u;
+    uint64_t records_processed = 0u;
+    uint64_t skipped_records = 0u;
+    uint64_t invalid_records = 0u;
+
+    if (app == NULL || p1_thread_startup("fusion", PRIO_FUSION) != 0) {
+        return NULL;
+    }
+    if (rb_init() != 0) {
+        p1_runtime_fail(EIO);
+        return NULL;
+    }
+    p1_fusion_init(&state, monotonic_ns());
+
+    while (!atomic_load_explicit(&app->stop, memory_order_acquire)) {
+        sensor_rec_t rec;
+        uint32_t skipped = 0u;
+        int received = rb_wait_next(&rec, &last_seq, &app->stop, &skipped);
+        uint64_t now_ns = monotonic_ns();
+        p1_fusion_result_t result;
+
+        if (now_ns == 0u) {
+            p1_runtime_fail(errno == 0 ? EIO : errno);
+            break;
+        }
+        if (received == -1) {
+            p1_runtime_fail(errno == 0 ? EIO : errno);
+            break;
+        }
+        if (received == 0) {
+            p1_sample_view_t sample;
+            alarm_state_t alarm;
+
+            sample.seq = rec.seq;
+            sample.sample_ts_ns = rec.sample_ts_ns;
+            sample.level_mm = rec.level_mm;
+            sample.rain_um_h = rec.rain_um_h;
+            sample.quality = rec.quality;
+            shared_state_get(&alarm);
+            if (p1_fusion_update(&state, &sample, now_ns, alarm.acked,
+                                 &result) != 0) {
+                p1_runtime_fail(EINVAL);
+                break;
+            }
+            latest = rec;
+            ++records_processed;
+            skipped_records += skipped;
+            if (!result.raw_valid) ++invalid_records;
+        } else if (p1_fusion_timeout(&state, now_ns, &result) != 0) {
+            p1_runtime_fail(EINVAL);
+            break;
+        }
+
+        publish_if_changed(&state, &last_published, &latest);
+        wd_kick(WD_FUSION);
+    }
+    fprintf(stderr,
+            "FUSION_SUMMARY records=%llu skipped=%llu invalid=%llu\n",
+            (unsigned long long)records_processed,
+            (unsigned long long)skipped_records,
+            (unsigned long long)invalid_records);
+    return NULL;
+}

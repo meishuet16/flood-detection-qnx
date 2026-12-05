@@ -112,5 +112,7 @@ void p1_fusion_init(p1_fusion_state_t *state, uint64_t started_ts_ns);
 int p1_fusion_update(p1_fusion_state_t *state, const p1_sample_view_t *sample,
                      uint64_t now_ns, int critical_acknowledged,
                      p1_fusion_result_t *out);
+int p1_fusion_timeout(p1_fusion_state_t *state, uint64_t now_ns,
+                      p1_fusion_result_t *out);
 
 #endif

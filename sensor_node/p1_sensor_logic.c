@@ -445,3 +445,19 @@ int p1_fusion_update(p1_fusion_state_t *state, const p1_sample_view_t *sample,
     return 0;
 }
 
+int p1_fusion_timeout(p1_fusion_state_t *state, uint64_t now_ns,
+                      p1_fusion_result_t *out)
+{
+    if (state == NULL || out == NULL) {
+        return EINVAL;
+    }
+    memset(out, 0, sizeof(*out));
+    check_degraded_timeout(state, now_ns);
+    if (state->level_count > 0u) {
+        out->filtered_level_mm = median_level(state);
+        out->has_filtered_level = 1;
+    }
+    out->risk = state->risk;
+    return 0;
+}
+
