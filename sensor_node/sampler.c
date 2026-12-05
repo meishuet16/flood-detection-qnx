@@ -2,6 +2,7 @@
 
 #include "p1_runtime.h"
 #include "p1_cpb.h"
+#include "p1_log.h"
 #include "p1_options.h"
 #include "p1_sensor_logic.h"
 #include "ringbuf.h"
@@ -122,6 +123,7 @@ void *sampler_thread(void *argument)
             p1_sensor_values_t values;
             sensor_rec_t rec;
             uint64_t sample_ns;
+            char sample_note[96];
 
             if (is_stall_window(app, logical_elapsed)) {
                 continue;
@@ -157,6 +159,12 @@ void *sampler_thread(void *argument)
                 rb_push(&rec);
             }
             wd_kick(WD_SAMPLER);
+            (void)snprintf(sample_note, sizeof(sample_note),
+                "flow_mlps=%d temp_dc=%d hum_dpct=%u quality=0x%04x",
+                rec.flow_mlps, rec.temp_dc, (unsigned)rec.hum_dpct,
+                (unsigned)rec.quality);
+            p1_log_emit_at("sampler", "SAMPLE", sample_ns, rec.seq,
+                           rec.level_mm, rec.rain_um_h, sample_note);
 
             if (previous_sample_ns != 0u) {
                 uint64_t interval = sample_ns - previous_sample_ns;

@@ -2,7 +2,9 @@
 
 #include "p1_options.h"
 #include "p1_anomaly.h"
+#include "p1_cpa_sync.h"
 #include "p1_cpb.h"
+#include "p1_log.h"
 #include "p1_runtime.h"
 #include "ringbuf.h"
 #include "shared_state.h"
@@ -255,6 +257,9 @@ int main(int argc, char **argv)
     int stdin_open = 1;
     int join_error;
     int error;
+    int log_initialized = 0;
+    int cpa_initialized = 0;
+    uint64_t log_dropped;
 
     memset(&app, 0, sizeof(app));
     if (parse_arguments(argc, argv, &app, &faults) != 0) {
@@ -289,6 +294,23 @@ int main(int argc, char **argv)
     }
     wd_init();
     if (app.mode == MODE_BASELINE) p1_cpb_init();
+    error = p1_log_init(app.log_dir);
+    if (error != 0) {
+        fprintf(stderr, "INIT_FAIL logger error=%d\n", error);
+        (void)p1_runtime_destroy_channel();
+        return 1;
+    }
+    log_initialized = 1;
+    if (strcmp(app.scenario, "cpa_controlled") == 0) {
+        error = p1_cpa_sync_init();
+        if (error != 0) {
+            fprintf(stderr, "INIT_FAIL cpa_sync error=%d\n", error);
+            (void)p1_log_shutdown();
+            (void)p1_runtime_destroy_channel();
+            return 1;
+        }
+        cpa_initialized = 1;
+    }
 
     for (i = 0; i < thread_count; ++i) {
         error = start_thread(&threads[i], &app);
@@ -296,9 +318,13 @@ int main(int argc, char **argv)
             fprintf(stderr, "THREAD_CREATE_FAIL role=%s error=%d\n",
                     threads[i].role, error);
             atomic_store_explicit(&app.stop, 1, memory_order_release);
+            if (cpa_initialized) p1_cpa_sync_stop();
             request_sampler_shutdown();
+            (void)rb_signal_event();
             (void)join_started_threads(threads, thread_count);
             close_anomaly_connection();
+            if (cpa_initialized) (void)p1_cpa_sync_destroy();
+            if (log_initialized) (void)p1_log_shutdown();
             (void)p1_runtime_destroy_channel();
             return 1;
         }
@@ -308,9 +334,13 @@ int main(int argc, char **argv)
     if (deadline_ns == 0u) {
         p1_runtime_fail(errno == 0 ? EIO : errno);
         atomic_store_explicit(&app.stop, 1, memory_order_release);
+        if (cpa_initialized) p1_cpa_sync_stop();
         request_sampler_shutdown();
+        (void)rb_signal_event();
         (void)join_started_threads(threads, thread_count);
         close_anomaly_connection();
+        if (cpa_initialized) (void)p1_cpa_sync_destroy();
+        if (log_initialized) (void)p1_log_shutdown();
         (void)p1_runtime_destroy_channel();
         return 1;
     }
@@ -346,9 +376,20 @@ int main(int argc, char **argv)
     }
 
     atomic_store_explicit(&app.stop, 1, memory_order_release);
+    if (cpa_initialized) p1_cpa_sync_stop();
     request_sampler_shutdown();
+    (void)rb_signal_event();
     join_error = join_started_threads(threads, thread_count);
     close_anomaly_connection();
+    if (cpa_initialized) {
+        error = p1_cpa_sync_destroy();
+        if (error != 0) fprintf(stderr, "SHUTDOWN_FAIL cpa_sync error=%d\n", error);
+    }
+    if (log_initialized) {
+        error = p1_log_shutdown();
+        if (error != 0) fprintf(stderr, "SHUTDOWN_FAIL logger error=%d\n", error);
+    }
+    log_dropped = p1_log_dropped();
     if (p1_runtime_destroy_channel() != 0) {
         fprintf(stderr, "SHUTDOWN_FAIL channel cleanup\n");
         return 1;
@@ -358,6 +399,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "RUNTIME_FAIL errno=%d\n", p1_runtime_error());
         return 1;
     }
-    fprintf(stderr, "SHUTDOWN_OK overwrites=%u\n", rb_overwrites());
+    fprintf(stderr, "SHUTDOWN_OK overwrites=%u log_dropped=%llu\n",
+            rb_overwrites(), (unsigned long long)log_dropped);
     return 0;
 }

@@ -4,6 +4,7 @@
 #include "p1_anomaly.h"
 #include "p1_cpb.h"
 #include "p1_fusion_metrics.h"
+#include "p1_log.h"
 #include "p1_sensor_logic.h"
 #include "ringbuf.h"
 #include "shared_state.h"
@@ -49,6 +50,8 @@ static void publish_if_changed(p1_fusion_state_t *state,
                          cause->sample_ts_ns, cause->level_mm);
     fprintf(stderr, "STATE seq=%u risk=%u level_mm=%d\n", cause->seq,
             (unsigned)state->risk, cause->level_mm);
+    p1_log_emit("fusion", "STATE", cause->seq, state->risk,
+                cause->level_mm, "risk transition");
     *last_published = state->risk;
 }
 
@@ -73,6 +76,10 @@ void *fusion_thread(void *argument)
         return NULL;
     }
     p1_fusion_init(&state, monotonic_ns());
+    p1_log_emit("fusion", "STATE", 0u, P1_RISK_NORMAL, 0,
+                "initial state");
+    fprintf(stderr, "STATE seq=0 risk=%u level_mm=0\n",
+            (unsigned)P1_RISK_NORMAL);
 
     while (!atomic_load_explicit(&app->stop, memory_order_acquire)) {
         sensor_rec_t rec;
@@ -95,6 +102,8 @@ void *fusion_thread(void *argument)
                 if (consistent == 0) {
                     atomic_fetch_add_explicit(&detected_races, 1u,
                                               memory_order_release);
+                    p1_log_emit("fusion", "RACE_DETECTED", seq_level,
+                                seq_level, seq_rain, "split CPB snapshot");
                     wd_kick(WD_FUSION);
                     continue;
                 }
@@ -133,6 +142,17 @@ void *fusion_thread(void *argument)
             ++records_processed;
             skipped_records += skipped;
             if (!result.raw_valid) ++invalid_records;
+            {
+                char note[96];
+                (void)snprintf(note, sizeof(note),
+                    "raw_valid=%d filtered_mm=%d jump_confirmed=%d",
+                    result.raw_valid, result.has_filtered_level
+                        ? result.filtered_level_mm : -1,
+                    result.jump_confirmed);
+                p1_log_emit("fusion", "FUSE", rec.seq, result.risk,
+                            result.has_filtered_level
+                                ? result.filtered_level_mm : -1, note);
+            }
             publish_if_changed(&state, &last_published, &latest);
             if (result.anomaly_rise ||
                 (previous_risk != P1_RISK_CRITICAL &&
@@ -140,8 +160,12 @@ void *fusion_thread(void *argument)
                 if (p1_anomaly_send(rec.level_mm) == 0) {
                     fprintf(stderr, "PULSE seq=%u level_mm=%d\n",
                             rec.seq, rec.level_mm);
+                    p1_log_emit("fusion", "PULSE", rec.seq, rec.level_mm,
+                                result.risk, "anomaly pulse queued");
                 } else {
                     fprintf(stderr, "PULSE_FAIL seq=%u\n", rec.seq);
+                    p1_log_emit("fusion", "PULSE", rec.seq, rec.level_mm,
+                                errno, "anomaly pulse unavailable");
                 }
             }
         } else if (p1_fusion_timeout(&state, now_ns, &result) != 0) {

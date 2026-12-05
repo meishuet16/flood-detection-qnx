@@ -121,6 +121,9 @@ int main(void)
     atomic_store_explicit(&app.stop, 1, memory_order_release);
     error = pthread_join(fusion, NULL);
     if (error == 0) {
+        if (p1_anomaly_flush(broker_connection) != 1) error = -1;
+    }
+    if (error == 0) {
         (void)MsgSendPulse(broker_connection, SIGEV_PULSE_PRIO_INHERIT,
                            PULSE_SHUTDOWN, 0);
         error = pthread_join(broker, NULL);

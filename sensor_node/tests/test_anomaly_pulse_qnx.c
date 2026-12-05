@@ -1,4 +1,5 @@
 #include "../p1_anomaly.h"
+#include "flood_cfg.h"
 #include "flood_msg.h"
 
 #include <errno.h>
@@ -30,6 +31,7 @@ static void *fake_broker(void *unused)
 int main(void)
 {
     pthread_t receiver;
+    int coid;
     int error;
 
     broker = name_attach(NULL, BROKER_NAME, 0u);
@@ -43,7 +45,10 @@ int main(void)
         printf("FAIL fake broker thread error=%d\n", error);
         return 1;
     }
-    if (p1_anomaly_send(2345) != 0 || pthread_join(receiver, NULL) != 0) {
+    coid = name_open(BROKER_NAME, 0);
+    if (coid == -1 || p1_anomaly_send(2345) != 0 ||
+        p1_anomaly_flush(coid) != 1 || pthread_join(receiver, NULL) != 0) {
+        if (coid != -1) (void)name_close(coid);
         (void)p1_anomaly_close();
         (void)name_detach(broker, 0u);
         puts("FAIL anomaly pulse send or receive");
@@ -55,11 +60,13 @@ int main(void)
         printf("FAIL anomaly pulse code=%d value=%d\n",
                atomic_load_explicit(&received_code, memory_order_relaxed),
                atomic_load_explicit(&received_value, memory_order_relaxed));
+        (void)name_close(coid);
         (void)p1_anomaly_close();
         (void)name_detach(broker, 0u);
         return 1;
     }
-    if (p1_anomaly_close() != 0 || name_detach(broker, 0u) != 0) {
+    if (name_close(coid) != 0 || p1_anomaly_close() != 0 ||
+        name_detach(broker, 0u) != 0) {
         puts("FAIL anomaly pulse cleanup");
         return 1;
     }
