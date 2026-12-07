@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <string.h>
 static broker_state_t state;
 static int result_after_replay(const flood_hdr_t *h,const sensor_rec_t *r,void *arg) {(void)h;(void)r;return *(int *)arg;}
 static void *producer(void *arg) {
@@ -11,8 +12,9 @@ static void *producer(void *arg) {
  for(unsigned seq=start;seq<=200;seq+=2) {
   sensor_rec_t rec={.seq=seq,.sample_ts_ns=1,.level_mm=(int32_t)seq};
   flood_hdr_t h={.src_id=SRC_SENSOR,.kind=MSG_SENSOR,.seq=seq};
-  int status=broker_state_apply(&state,&h,&rec,NULL,NULL);assert(status==0 || status==E_REPLAY);
-  broker_state_view_t v;assert(broker_state_read(&state,&v)==0);
+  broker_state_view_t v;
+  int status=broker_state_apply_snapshot(&state,&h,&rec,NULL,NULL,&v);assert(status==0 || status==E_REPLAY);
+  assert(v.high_seq[0]>=seq && v.accepted+v.rejected>=seq/2);
   assert(v.has_sensor && v.latest.seq==v.high_seq[0] && v.latest.level_mm==(int32_t)v.latest.seq);
  }
  return NULL;
@@ -20,6 +22,7 @@ static void *producer(void *arg) {
 int main(void) {
  assert(broker_state_init(&state)==0);
  broker_state_view_t v;assert(broker_state_read(&state,&v)==0 && !v.has_sensor && !v.accepted);
+ sensor_rec_t empty={0};assert(!memcmp(&v.latest,&empty,sizeof(empty)));
  broker_tokens_t tokens={{0x735431,2,3,9}};
  sensor_rec_t rec={.seq=10,.sample_ts_ns=1,.level_mm=10};flood_sensor_msg_t msg;
  assert(p1_uplink_build_message(&rec,0,2,&msg)==0);
