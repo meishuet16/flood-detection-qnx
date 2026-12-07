@@ -513,7 +513,7 @@ def main():
             "p4-production-overlay.txt")
     ownership = verify_ownership(candidate, p2, p4_ref, p4_files, stage)
     (E / "source-revisions.json").write_text(json.dumps({
-        "latest_origin_main_p1_commit": latest_main,
+        "latest_origin_main_commit": latest_main,
         "p1_file_blobs": p1_hashes,
         "p3_candidate_commit": candidate,
         "p2_commit": p2,
@@ -593,9 +593,8 @@ done
         json.dumps(stall_metrics, indent=2), encoding="utf-8")
 
     (E / "member-integration-summary.json").write_text(json.dumps({
-        "latest_origin_main_p1_commit": latest_main,
+        "tested_origin_main_commit": latest_main,
         "p3_candidate_commit": candidate,
-        "latest_origin_main_commit": latest_main,
         "p2_commit": p2,
         "p4_commit": git("rev-parse", p4_ref) if p4_ref else None,
         "scenarios": [item[0] for item in scenarios],
@@ -605,11 +604,23 @@ done
         "stall_metrics": stall_metrics,
         "full_build_status": availability["status"],
         "make_all_status": availability["make_all_status"],
+        "full_build_reason": availability["reason"],
         "full_build_missing_p4": availability["missing_p4_build_files"],
+        "p4_production_sources_available": bool(p4_ref and p4_files),
         "production_tokens": "not present; fixture-only QNX checks",
-        "p4_production_adoption": "pending; no production P4 module found",
+        "p4_production_adoption": (
+            "pending owner confirmation; production sources available, "
+            "but full build/integration has not passed"
+            if p4_ref and p4_files else
+            "pending; no production P4 module found"
+        ),
     }, indent=2), encoding="utf-8")
-    print("PASS P1/P2/P3 QNX compatibility regressions; full L3 remains P4/token gated")
+    if availability["status"] == "PASS":
+        print("PASS P1/P2/P3 QNX compatibility regressions and complete production build")
+    else:
+        print("PASS available P1/P2/P3 QNX regressions; "
+              f"production make all {availability['make_all_status']}; "
+              "see integration-inventory.json for the blocker and P4 status")
 
 
 if __name__ == "__main__":
