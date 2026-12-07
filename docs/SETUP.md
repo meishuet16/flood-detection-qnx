@@ -17,3 +17,7 @@ Binaries go to build/common-v1; evidence goes to build/p3-verification/phase1. B
 make all is intentionally blocked until the named P2, broker and telemetry sources are present and all four FLOOD_TOKEN_* values are explicitly supplied. It never substitutes mock code. Production paths follow the requirements pack; the actual P1 adapter/logger/runtime sources are included. Telemetry links -lsocket. Mode targets baseline, pi_only and resolution build all modules, then run on QNX with the corresponding --mode. They are basic launch targets, not P4's controlled cpa_controlled experiment scripts. No production launch has been verified in Phase 1.
 
 No new GUI screenshot was captured. Consult Phase 0 text evidence for VM settings and target version; no screenshot or integrated acceptance claim is implied.
+
+## Current integration review
+
+See P3_HANDOFF.md and P3_TRACEABILITY.md for incomplete production acceptance and pending protocol decisions. Diagnostic broker tests do not establish full security, telemetry or subscription acceptance. A read-only snapshot of origin/p2-actuator c37cbfc compiled with current common headers and completed a short broker-absent QNX flash run. Raw evidence is under build/p3-verification/phase7. Member branches and sources were not modified. Full make all and L3 remain blocked by missing production integration dependencies.
