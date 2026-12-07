@@ -1,6 +1,7 @@
 """Assemble candidate P1/P3 with the latest P2 production snapshot and run QNX SIL regressions."""
 from run_security_tests import ROOT, SSH, SCP
 from evidence import preserve
+import atexit
 import csv
 import json
 import os
@@ -10,6 +11,7 @@ import subprocess
 import time
 
 E = ROOT / "build/p3-verification/phase8"
+REMOTE = f"/tmp/p3-integration-phase8-{time.time_ns()}"
 P2_FILES = [
     "sensor_node/actuator.c",
     "sensor_node/cpa_test.c",
@@ -42,6 +44,9 @@ TOKEN_ENV = {
     "FLOOD_TOKEN_TELEMETRY": "0x735433",
     "FLOOD_TOKEN_HARNESS": "0x735439",
 }
+P4_BUILD_FILES = ["telemetry/telemetry.c", "telemetry/bridge.c",
+                  "telemetry/harness.c"]
+P4_DASHBOARD = "host/dashboard.py"
 
 
 def run(args, name, cwd=ROOT, timeout=45, expected=0):
@@ -66,11 +71,68 @@ def blob(ref, path, cwd=ROOT):
     return git("rev-parse", f"{ref}:{path}", cwd=cwd)
 
 
+def blob_or_none(ref, path, cwd=ROOT):
+    result = subprocess.run(["git", "rev-parse", f"{ref}:{path}"], cwd=cwd,
+                            capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def tree_paths(ref, cwd=ROOT):
+    return git("ls-tree", "-r", "--name-only", ref, cwd=cwd).splitlines()
+
+
+def latest_member_ref(prefix):
+    refs = git("for-each-ref", "--format=%(refname:short)",
+               "refs/remotes/origin").splitlines()
+    matches = [ref for ref in refs if ref == f"origin/{prefix}" or
+               ref.startswith(f"origin/{prefix}-") or
+               ref.startswith(f"origin/{prefix}_")]
+    if not matches:
+        return None
+    return max(matches, key=lambda ref: int(git("log", "-1", "--format=%ct",
+                                                ref)))
+
+
+def check_shared_conflicts(candidate, member, owned_paths):
+    """Reject divergent edits to shared files; import only member-owned modules."""
+    base = git("merge-base", candidate, member)
+    candidate_paths = set(tree_paths(candidate))
+    member_paths = set(tree_paths(member))
+    owned = set(owned_paths)
+    relevant = {p for p in candidate_paths & member_paths
+                if p == "Makefile" or p.startswith(("common/", "broker/",
+                                                      "sensor_node/"))}
+    conflicts = []
+    for path in sorted(relevant - owned):
+        base_blob = blob_or_none(base, path)
+        candidate_blob = blob_or_none(candidate, path)
+        member_blob = blob_or_none(member, path)
+        if (candidate_blob != base_blob and member_blob != base_blob and
+                candidate_blob != member_blob):
+            conflicts.append({"path": path, "base": base_blob,
+                              "candidate": candidate_blob,
+                              "member": member_blob})
+    if conflicts:
+        raise RuntimeError(f"divergent shared-file edits need review: {conflicts}")
+    return {"merge_base": base, "checked_shared_file_count": len(relevant - owned),
+            "divergent_conflicts": []}
+
+
+def cleanup_worktree(stage):
+    result = subprocess.run(["git", "worktree", "remove", "--force", str(stage)],
+                            cwd=ROOT, capture_output=True, text=True)
+    if result.returncode:
+        print(f"WORKTREE_CLEANUP_WARNING path={stage} "
+              f"detail={result.stderr.strip()}", flush=True)
+    else:
+        print(f"WORKTREE_CLEANED path={stage}", flush=True)
+
+
 def hash_file(path, cwd):
     return git("hash-object", f"--path={path}", path, cwd=cwd)
 
 
-def verify_ownership(candidate, p2, stage):
+def verify_ownership(candidate, p2, p4, p4_files, stage):
     inventory = {}
     candidate_paths = P1_FILES + [
         path for path in git("ls-files", "common", "broker", cwd=stage).splitlines()
@@ -92,6 +154,14 @@ def verify_ownership(candidate, p2, stage):
             raise AssertionError(f"latest P2 production source mismatch: {path}")
         inventory[path] = {"owner": "latest-P2", "commit": p2,
                            "blob": expected}
+    if p4:
+        for path in p4_files:
+            expected = blob(p4, path)
+            actual = hash_file(path, stage)
+            if actual != expected:
+                raise AssertionError(f"latest P4 production source mismatch: {path}")
+            inventory[path] = {"owner": "latest-P4", "commit": p4,
+                               "blob": expected}
     return inventory
 
 
@@ -137,36 +207,76 @@ def compile_assembled(stage):
 
     env = os.environ.copy()
     env.update(TOKEN_ENV)
-    built = subprocess.run(["make", "all"], cwd=stage, env=env,
-                           capture_output=True, text=True)
-    output = built.stdout + built.stderr
+    try:
+        built = subprocess.run(["make", "all"], cwd=stage, env=env,
+                               capture_output=True, text=True, timeout=90)
+        output = built.stdout + built.stderr
+        make_all_exit = built.returncode
+    except subprocess.TimeoutExpired as error:
+        output = ((error.stdout or "") + (error.stderr or "") +
+                  "\nmake all timed out after 90 seconds\n")
+        make_all_exit = None
     (E / "full-make-all.txt").write_text(
-        output + f"\nEXIT={built.returncode}\n", encoding="utf-8")
-    p4_missing = ["telemetry/telemetry.c", "telemetry/bridge.c",
-                  "telemetry/harness.c"]
-    if built.returncode == 0 or not all(path in output for path in p4_missing):
-        raise AssertionError("full production availability check did not isolate missing P4 sources")
-    if any(f"sensor_node/{name}" in output for name in
-           ("shared_state.c", "watchdog.c", "actuator.c", "cpa_test.c")):
-        raise AssertionError("latest P2 production sources are still missing from staged build")
-    return {"status": "BLOCKED_P4_ONLY", "missing_p4": p4_missing,
-            "host_dashboard_present": (stage / "host/dashboard.py").exists(),
-            "make_output": output}
+        output + f"\nEXIT={make_all_exit}\n", encoding="utf-8")
+    missing = [path for path in P4_BUILD_FILES if not (stage / path).is_file()]
+    dashboard_present = (stage / P4_DASHBOARD).is_file()
+    missing_member_files = [path for path in
+                            [*P1_FILES, *P2_FILES, *BROKER, *COMMON]
+                            if not (stage / path).is_file()]
+    if missing_member_files:
+        status = "BLOCKED"
+        reason = "required P1/P2/P3 build input is unavailable"
+    elif make_all_exit == 0 and dashboard_present:
+        status = "PASS"
+        reason = "production build and dashboard sources are present"
+    elif make_all_exit == 0:
+        status = "BLOCKED"
+        reason = "production binaries build but the host dashboard is unavailable"
+    elif (make_all_exit is not None and missing and
+          not missing_member_files and
+          "Production sources missing:" in output):
+        status = "BLOCKED"
+        reason = "P4 production sources referenced by Makefile are unavailable"
+    else:
+        status = "FAIL"
+        reason = "required sources are present but make all did not pass"
+    make_all_status = ("PASS" if make_all_exit == 0 else
+                       "BLOCKED" if status == "BLOCKED" else "FAIL")
+    return {"status": status, "make_all_status": make_all_status,
+            "make_all_exit_code": make_all_exit,
+            "missing_p4_build_files": missing,
+            "missing_required_member_files": missing_member_files,
+            "host_dashboard_present": dashboard_present,
+            "reason": reason, "make_output": output}
 
 
 def qnx_case(stage, case, mode, scenario, duration, broker_duration,
              subscriber=False, manual_ack=False):
-    remote = "/tmp/p3-integration-phase8"
+    remote = REMOTE
     tag = f"{case}-{mode}-{scenario}"
     script = f"""set -e
 export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432 FLOOD_TOKEN_TELEMETRY=0x735433 FLOOD_TOKEN_HARNESS=0x735439
 {remote}/ipc_security_broker --duration={broker_duration} --log={remote}/{tag}-broker >/tmp/{tag}-broker.out 2>&1 & p=$!
 s=0
 trap 'test $s -eq 0 || kill -TERM $s 2>/dev/null || true; kill -TERM $p 2>/dev/null || true' EXIT
-sleep 1
+ready=0
+i=0
+while [ $i -lt 300 ]; do
+  if grep -q '^BROKER_READY ' /tmp/{tag}-broker.out; then ready=1; break; fi
+  kill -0 $p 2>/dev/null || {{ cat /tmp/{tag}-broker.out; exit 1; }}
+  i=$((i+1)); sleep 0.01
+done
+test $ready -eq 1
 """
     if subscriber:
-        script += f"{remote}/member_probe_client event >/tmp/{tag}-subscriber.out 2>&1 & s=$!\nsleep 0.2\n"
+        script += f"""{remote}/member_probe_client event >/tmp/{tag}-subscriber.out 2>&1 & s=$!
+i=0
+while ! grep -q '^SUBSCRIBE_READY$' /tmp/{tag}-subscriber.out; do
+  kill -0 $s 2>/dev/null || {{ cat /tmp/{tag}-subscriber.out; exit 1; }}
+  test $i -lt 300 || {{ echo 'subscriber readiness timeout'; exit 1; }}
+  i=$((i+1)); sleep 0.01
+done
+"""
     sensor_command = (f"{remote}/sensor_node --mode={mode} --duration={duration} "
                       f"--seed=42 --scenario={scenario} --log={remote}/{tag}-sensor")
     if manual_ack:
@@ -208,14 +318,25 @@ sleep 1
 
 
 def run_p1_broker_restart_reconnect():
-    remote = "/tmp/p3-integration-phase8"
+    remote = REMOTE
     script = f"""set -e
 export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432 FLOOD_TOKEN_TELEMETRY=0x735433 FLOOD_TOKEN_HARNESS=0x735439
 {remote}/ipc_security_broker --duration=3 --log={remote}/p1-reconnect-broker1 >/tmp/p1-reconnect-broker1.out 2>&1 & b=$!
-sleep 1
+i=0
+while ! grep -q '^BROKER_READY ' /tmp/p1-reconnect-broker1.out; do
+  kill -0 $b 2>/dev/null || {{ cat /tmp/p1-reconnect-broker1.out; exit 1; }}
+  test $i -lt 300 || {{ echo 'broker1 readiness timeout'; exit 1; }}
+  i=$((i+1)); sleep 0.01
+done
 {remote}/sensor_node --mode=resolution --duration=10 --seed=42 --scenario=normal --log={remote}/p1-reconnect-sensor >/tmp/p1-reconnect-sensor.out 2>&1 & s=$!
 wait $b
 {remote}/ipc_security_broker --duration=10 --log={remote}/p1-reconnect-broker2 >/tmp/p1-reconnect-broker2.out 2>&1 & b=$!
+i=0
+while ! grep -q '^BROKER_READY ' /tmp/p1-reconnect-broker2.out; do
+  kill -0 $b 2>/dev/null || {{ cat /tmp/p1-reconnect-broker2.out; exit 1; }}
+  test $i -lt 300 || {{ echo 'broker2 readiness timeout'; exit 1; }}
+  i=$((i+1)); sleep 0.01
+done
 wait $s
 wait $b
 cat /tmp/p1-reconnect-sensor.out
@@ -242,17 +363,27 @@ cat /tmp/p1-reconnect-broker2.out
 
 
 def run_p1_replay_and_coordinated_restart():
-    remote = "/tmp/p3-integration-phase8"
+    remote = REMOTE
     script = f"""set -e
 export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432 FLOOD_TOKEN_TELEMETRY=0x735433 FLOOD_TOKEN_HARNESS=0x735439
 {remote}/ipc_security_broker --duration=12 --log={remote}/p1-replay-broker1 >/tmp/p1-replay-broker1.out 2>&1 & b=$!
-sleep 1
+i=0
+while ! grep -q '^BROKER_READY ' /tmp/p1-replay-broker1.out; do
+  kill -0 $b 2>/dev/null || {{ cat /tmp/p1-replay-broker1.out; exit 1; }}
+  test $i -lt 300 || {{ echo 'replay broker readiness timeout'; exit 1; }}
+  i=$((i+1)); sleep 0.01
+done
 {remote}/sensor_node --mode=resolution --duration=3 --seed=42 --scenario=normal --log={remote}/p1-replay-first >/tmp/p1-replay-first.out 2>&1
 {remote}/sensor_node --mode=resolution --duration=3 --seed=42 --scenario=normal --log={remote}/p1-replay-second >/tmp/p1-replay-second.out 2>&1
 kill -TERM $b
 wait $b
 {remote}/ipc_security_broker --duration=6 --log={remote}/p1-replay-broker2 >/tmp/p1-replay-broker2.out 2>&1 & b=$!
-sleep 1
+i=0
+while ! grep -q '^BROKER_READY ' /tmp/p1-replay-broker2.out; do
+  kill -0 $b 2>/dev/null || {{ cat /tmp/p1-replay-broker2.out; exit 1; }}
+  test $i -lt 300 || {{ echo 'coordinated broker readiness timeout'; exit 1; }}
+  i=$((i+1)); sleep 0.01
+done
 {remote}/sensor_node --mode=resolution --duration=3 --seed=42 --scenario=normal --log={remote}/p1-replay-coordinated >/tmp/p1-replay-coordinated.out 2>&1
 wait $b
 cat /tmp/p1-replay-first.out
@@ -310,22 +441,56 @@ def main():
     candidate = git("rev-parse", "HEAD")
     p2 = git("rev-parse", "origin/p2-actuator")
     latest_main = git("rev-parse", "origin/main")
+    p4_ref = latest_member_ref("p4")
     p2_log = git("log", "-3", "--format=%H %s", p2)
-    tag = f"candidate-{candidate[:12]}-p2-{p2[:12]}-{time.time_ns()}"
+    p4_files = []
+    p4_log = None
+    if p4_ref:
+        p4_files = [path for path in tree_paths(p4_ref)
+                    if path.startswith("telemetry/") or path.startswith("host/")]
+        p4_log = git("log", "-3", "--format=%H %s", p4_ref)
+    # The candidate must contain the exact P1 source already merged to main.
+    p1_hashes = {}
+    for path in P1_FILES:
+        main_blob = blob(latest_main, path)
+        candidate_blob = blob(candidate, path)
+        if candidate_blob != main_blob:
+            raise RuntimeError(f"candidate P1 source differs from latest main: {path}")
+        p1_hashes[path] = main_blob
+    conflict_checks = {
+        "p2": check_shared_conflicts(candidate, p2, P2_FILES),
+        "p4": check_shared_conflicts(candidate, p4_ref, p4_files)
+               if p4_ref else None,
+    }
+    p4_tag = p4_ref.replace('/', '_') if p4_ref else "unavailable"
+    tag = (f"p1-{latest_main[:8]}-p3-{candidate[:8]}-p2-{p2[:8]}-"
+           f"p4-{p4_tag}-"
+           f"{time.time_ns()}")
     stage = E / tag
     stage.parent.mkdir(parents=True, exist_ok=True)
     run(["git", "worktree", "add", "--detach", str(stage), candidate],
         "integration-worktree.txt")
+    atexit.register(cleanup_worktree, stage)
     run(["git", "-C", str(stage), "checkout", p2, "--", *P2_FILES],
         "p2-production-overlay.txt")
-    ownership = verify_ownership(candidate, p2, stage)
+    if p4_ref and p4_files:
+        run(["git", "-C", str(stage), "checkout", p4_ref, "--", *p4_files],
+            "p4-production-overlay.txt")
+    ownership = verify_ownership(candidate, p2, p4_ref, p4_files, stage)
     (E / "source-revisions.json").write_text(json.dumps({
-        "candidate_p1_p3_commit": candidate,
-        "latest_origin_main_commit": latest_main,
-        "latest_p2_commit": p2,
+        "latest_origin_main_p1_commit": latest_main,
+        "p1_file_blobs": p1_hashes,
+        "p3_candidate_commit": candidate,
+        "p2_commit": p2,
         "latest_p2_recent_commits": p2_log,
+        "p4_ref": p4_ref,
+        "p4_commit": git("rev-parse", p4_ref) if p4_ref else None,
+        "latest_p4_recent_commits": p4_log,
+        "p4_selected_owned_files": p4_files,
+        "member_shared_file_conflict_checks": conflict_checks,
         "p2_owned_files": P2_FILES,
         "ownership_and_blob_checks": ownership,
+        "isolated_remote_root": REMOTE,
         "test_tokens": "disposable local fixtures only",
     }, indent=2), encoding="utf-8")
     availability = compile_assembled(stage)
@@ -335,7 +500,7 @@ def main():
         "member_sources_modified": False,
     }, indent=2), encoding="utf-8")
 
-    remote = "/tmp/p3-integration-phase8"
+    remote = REMOTE
     run(SSH + [f"mkdir -p {remote}"], "integration-prepare.txt")
     for name in ("sensor_node", "ipc_security_broker", "member_probe_client",
                  "test_anomaly_pulse_qnx", "sensor_node_failfast_actuator",
@@ -388,15 +553,18 @@ done
         json.dumps(stall_metrics, indent=2), encoding="utf-8")
 
     (E / "member-integration-summary.json").write_text(json.dumps({
-        "candidate_p1_p3_commit": candidate,
+        "latest_origin_main_p1_commit": latest_main,
+        "p3_candidate_commit": candidate,
         "latest_origin_main_commit": latest_main,
-        "latest_p2_commit": p2,
+        "p2_commit": p2,
+        "p4_commit": git("rev-parse", p4_ref) if p4_ref else None,
         "scenarios": [item[0] for item in scenarios],
         "broker_restart_reconnect": reconnect_metrics,
         "replay_and_coordinated_restart": replay_metrics,
         "stall_metrics": stall_metrics,
         "full_build_status": availability["status"],
-        "full_build_missing_p4": availability["missing_p4"],
+        "make_all_status": availability["make_all_status"],
+        "full_build_missing_p4": availability["missing_p4_build_files"],
         "production_tokens": "not present; fixture-only QNX checks",
         "p4_production_adoption": "pending; no production P4 module found",
     }, indent=2), encoding="utf-8")

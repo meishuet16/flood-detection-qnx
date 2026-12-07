@@ -18,6 +18,7 @@ int main(int argc,char **argv) {
  message.event=event;assert(!rt_now_ns(&message.h.ts_ns));
  assert(!flood_message_crc(&message.h,&message.event,sizeof(event),&message.h.crc));
  flood_reply_t reply;assert(!MsgSend(co,&message,sizeof(message),&reply,sizeof(reply)) && !reply.status);
+ puts("SUBSCRIBE_READY");fflush(stdout);
  uint64_t timeout=4000000000ULL;assert(!TimerTimeout(CLOCK_MONOTONIC,_NTO_TIMEOUT_RECEIVE,NULL,&timeout,NULL));
  struct _pulse notification;assert(!MsgReceivePulse(channel,&notification,sizeof(notification),NULL));
  assert(notification.code==PULSE_ANOMALY && notification.value.sival_int>=0 && notification.value.sival_int<=10000);
