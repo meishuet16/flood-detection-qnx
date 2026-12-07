@@ -22,3 +22,7 @@ config.local.json
 *.pfx
 /.local/
 /targets/
+
+# Local Python test-runner caches
+__pycache__/
+*.pyc

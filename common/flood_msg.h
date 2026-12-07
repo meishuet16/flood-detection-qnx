@@ -32,7 +32,7 @@ typedef struct {
     int32_t  level_mm;    /* water level, millimetres */
     int32_t  rain_um_h;   /* rainfall, micrometres/hour (integer, avoids floating point) */
     int32_t  flow_mlps;   /* flow */
-    int16_t  temp_dc;     /* 0.1 °C */
+    int16_t  temp_dc;     /* 0.1 Â°C */
     uint16_t hum_dpct;    /* 0.1 % */
     uint16_t quality;     /* bit0 stale, bit1 out-of-range, bit2 injected-noise, bit3 missing */
     uint8_t  risk;        /* 0 NORMAL 1 ADVISORY 2 WARNING 3 CRITICAL 4 DEGRADED */
@@ -42,6 +42,10 @@ typedef struct {
 typedef struct { flood_hdr_t h; sensor_rec_t rec; } flood_sensor_msg_t;
 
 typedef struct { int32_t status; uint32_t seq_ack; } flood_reply_t;  /* status: 0 OK, <0 reject code */
+
+typedef struct { flood_hdr_t h; struct sigevent event; } flood_subscribe_msg_t;
+_Static_assert(sizeof(flood_subscribe_msg_t)==64,"subscription ABI size");
+_Static_assert(offsetof(flood_subscribe_msg_t,event)==32,"subscription event offset");
 
 /* P3-approved extension v1; P4 adoption remains pending. Ordinary ACK is 8 bytes. */
 typedef struct {
