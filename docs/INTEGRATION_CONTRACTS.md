@@ -34,7 +34,7 @@ Subscriptions use an opaque registered/updateable event and live subscribing thr
 
 ## Publication and evidence
 
-The earlier P3 phases were independently tested and published to main after their QNX regressions. This P1/P3 integration is being delivered as a normal merge commit after latest-main regression checks; P2 history and files remain on the P2 member branch. No force push or history rewrite is used. Codex assistance must be disclosed in the group's academic AI declaration. Full three-process/dashboard L3 remains blocked until approved production tokens and P4 modules are available. P3 independent PASS is not L3 PASS.
+The earlier P3 phases were independently tested and published to main after their QNX regressions. Merge candidate `ad596cab237df42c5d23fe7e27a6822fe7309cdf` integrates the pushed P1 branch with a normal merge commit and passed `make acceptance` plus `make test-integration` on QNX. P2 history and files remain on the P2 member branch. No force push or history rewrite is used. Codex assistance must be disclosed in the group's academic AI declaration. Full three-process/dashboard L3 remains blocked until approved production tokens and P4 modules are available. P3 independent PASS is not L3 PASS.
 
 A 200-request test exposed 144 dropped broker audit rows with the default 256-entry logger. The broker uses 2048 bounded rows; other modules keep 256. The original failure is preserved at phase3/initial-concurrent-queue-overflow.txt; passing workloads require zero broker audit drops. No disk work was moved into state locks.
 

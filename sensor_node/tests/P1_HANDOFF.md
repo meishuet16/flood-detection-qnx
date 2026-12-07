@@ -2,7 +2,7 @@
 
 ## Current branch and scope
 
-The P1 implementation remains on `p1-sensor`; candidate commit `a45ef0e` adds the approved sequence-correlated anomaly event path and QNX regression coverage. It preserves the existing fail-fast fix and member history. The candidate is merged with latest `origin/main` using a normal no-fast-forward merge for final QNX regression. P2 production files remain on the P2 branch and are compiled from an isolated snapshot.
+The P1 implementation remains on `p1-sensor`; candidate commit `a45ef0e` adds the approved sequence-correlated anomaly event path and QNX regression coverage. It preserves the existing fail-fast fix and member history. The candidate is merged with latest `origin/main` using a normal no-fast-forward merge and passed the final QNX regression on that merge candidate. P2 production files remain on the P2 branch and were compiled from an isolated snapshot.
 
 Earlier full-process and CP-B experiments use ignored P2/P3 test stubs. The new actual integration uses P1/P3 candidate sources from `a45ef0e` and unmodified P2 production files from `origin/p2-actuator` `b56aa9e` (including `283b3dc` and `fe5e2c1`) in a disposable worktree. QNX checks use local fixture tokens. Temporary test tokens, binaries, logs and CSVs remain ignored and uncommitted.
 
@@ -73,15 +73,16 @@ Exact remaining dependencies:
 
 The existing `stall_sampler` scenario is sufficient for P4's heartbeat-fault trigger. No duplicate mechanism or external runtime hook was added; the exact trigger and expected events are in the P4 handoff below.
 
-## Sequence-correlated event and latest P1/P2/P3 QNX integration (7 Dec 2026)
+## Sequence-correlated event and latest P1/P2/P3 QNX integration (8 Dec 2026)
 
-Source revisions: P1/P3 candidate `a45ef0e53982e4c7c91927ff78f9caa1cdba5cd5`; latest fetched main `b11cb9d1418b491e5e42a628d92c5e4713237867`; latest P2 `b56aa9ecc723b70fa64680cda55c6dfbb4481f14`. The staged P2 source set includes timer cleanup `283b3dc` and corrected DEGRADED data-age handling `fe5e2c1`. Each P1/P3 and P2-owned compiled file passed Git blob ownership checks. P2 sources were not modified or committed. QNX evidence and the source manifest are under `build/p3-verification/phase8/`.
+Source revisions: merged main candidate `ad596cab237df42c5d23fe7e27a6822fe7309cdf` (first parent main `b11cb9d1418b491e5e42a628d92c5e4713237867`, second parent pushed P1 tip `ebdff3a27b964de8e26f81e94eed3a36f7ee566b`; anomaly implementation commit `a45ef0e53982e4c7c91927ff78f9caa1cdba5cd5`); latest P2 `b56aa9ecc723b70fa64680cda55c6dfbb4481f14`. The staged P2 source set includes timer cleanup `283b3dc` and corrected DEGRADED data-age handling `fe5e2c1`. Each P1/P3 and P2-owned compiled file passed Git blob ownership checks. P2 sources were not modified or committed. QNX evidence and the source manifest are under `build/p3-verification/phase8/`.
 
 P1 fusion queues the exact sample sequence, millimetre level and acquisition timestamp without IPC. After uplink validates the broker ACK for that sequence, it sends the legacy level pulse and an additive 64-bit companion on the same broker connection. The broker only notifies on a fully validated accepted risk transition or an exact fresh same-connection `(seq, level_mm)` match. The pulse subscriber still receives its existing millimetre value. Header, sensor record, message and ACK sizes, sample sequence and timestamps did not change.
 
 | QNX regression | Result |
 |---|---|
-| Broker `make acceptance` | PASS: validation/precedence, security, telemetry, event, disconnect, timeout/recovery and 600-request/60-second timing tests. 600/600 requests succeeded; zero timeouts, response deadline violations, terminal errors or broker log drops. |
+| Merged-candidate `make acceptance` | PASS: validation/precedence, security, telemetry, event, disconnect, timeout/recovery and 600-request/60-second timing tests. 600/600 requests succeeded; zero timeouts, response deadline violations, terminal errors or broker log drops. |
+| Merged-candidate `make test-integration` | PASS: P1/P3 and latest P2 ownership blobs verified; full `make all` stopped only on the three absent P4 telemetry modules. |
 | Anomaly fake-broker queue | PASS: legacy and sequence-bearing pulses delivered; stale entry discarded; 32-entry queue bound rejects the 33rd item. |
 | Startup rollback | PASS: injected actuator and `cpa_test` priority mismatches each returned failure, logged `RUNTIME_FAIL errno=71` and `SHUTDOWN_OK`. |
 | Normal resolution, 3 s | PASS: 30 samples and 30 broker accepts; no replay, timeout or out-of-order attempt. |
@@ -92,7 +93,7 @@ P1 fusion queues the exact sample sequence, millimetre level and acquisition tim
 | Flood rise, 52 s | PASS: 520/520 accepted; ADVISORY seq 169/1511 mm, WARNING seq 337/2005 mm, CRITICAL seq 499/2515 mm; actuator outputs followed each transition, zero actuator deadline misses. |
 | Live P1 across broker restart | PASS: the first broker generation accepted 20 records; P1 logged one disconnect and reconnected to the next generation, which accepted 70 more. The run reported 100 samples, 91 sends and 90 accepts; one in-flight record did not receive an ACK during the restart. |
 | P1 replay and coordinated restart | PASS: first process accepted 30; restarting P1 with the same broker rejected/replayed all 30; restarting the broker before the next P1 process accepted 30/30. |
-| `stall_sampler`, 10 s | PASS: 90/90 accepted, heartbeat miss and recovery, clean shutdown. Seq 20→21 gap **1,099.966 ms**. The first actuator OUTPUT was **0.292614 ms** after watchdog HB_MISS. DEGRADED_OUT recorded **504.523 ms data age** against a 500 ms stale bound; this field is data age, not output latency or a 20 ms deadline miss. |
+| `stall_sampler`, 10 s | PASS: 90/90 accepted, heartbeat miss and recovery, clean shutdown. Seq 20→21 gap **1,099.607 ms**. The first actuator OUTPUT was **0.542533 ms** after watchdog HB_MISS. DEGRADED_OUT recorded **504.232 ms data age** against a 500 ms stale bound; this field is data age, not output latency or a 20 ms deadline miss. |
 
 The previous 1,100.617 ms sample gap and 505.557 ms DEGRADED output measurement remain historical evidence from an older P2 snapshot. The latter was the age of the last good sample, not the watchdog-to-output reaction time. Latest P2 logs that age separately and excludes it from actuator deadline statistics. `stall-watchdog-metrics.json` contains the latest measurement fields.
 
