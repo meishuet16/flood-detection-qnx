@@ -69,7 +69,8 @@ _Static_assert(offsetof(flood_telemetry_reply_t,duplicates)==160,"snapshot dupli
 enum { E_VERSION=-1, E_LEN=-2, E_CRC=-3, E_TOKEN=-4,
        E_REPLAY=-5, E_STALE=-6, E_RANGE=-7, E_POLICY=-8 };
 enum { PULSE_TIMER=_PULSE_CODE_MINAVAIL, PULSE_ANOMALY,
-       PULSE_TELEM_READY, PULSE_SHUTDOWN };
+       PULSE_TELEM_READY, PULSE_SHUTDOWN, PULSE_ANOMALY_SEQ };
+_Static_assert(sizeof(long) == 8, "sequence-bearing pulses require 64-bit QNX long");
 _Static_assert(sizeof(flood_hdr_t) == 32, "flood_hdr_t ABI size");
 _Static_assert(offsetof(flood_hdr_t, type) == 0, "flood_hdr_t.type ABI offset");
 _Static_assert(offsetof(flood_hdr_t, version) == 2, "flood_hdr_t.version ABI offset");

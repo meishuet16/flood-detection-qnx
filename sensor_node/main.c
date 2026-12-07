@@ -159,13 +159,26 @@ static int start_thread(thread_spec_t *spec, app_cfg_t *app)
 {
     pthread_attr_t attributes;
     struct sched_param scheduling;
+    int priority = spec->priority;
     int error;
+
+#if defined(P1_TEST_STARTUP_PRIORITY_MISMATCH)
+#if !defined(P1_TEST_PRIORITY_MISMATCH_ROLE)
+#error "P1_TEST_PRIORITY_MISMATCH_ROLE must name the injected worker"
+#endif
+    if (strcmp(spec->role, P1_TEST_PRIORITY_MISMATCH_ROLE) == 0) {
+        ++priority;
+        fprintf(stderr,
+                "TEST_INJECTION priority_mismatch role=%s configured=%d actual=%d\n",
+                spec->role, spec->priority, priority);
+    }
+#endif
 
     error = pthread_attr_init(&attributes);
     if (error != 0) return error;
     error = pthread_attr_setinheritsched(&attributes, PTHREAD_EXPLICIT_SCHED);
     if (error == 0) error = pthread_attr_setschedpolicy(&attributes, SCHED_FIFO);
-    scheduling.sched_priority = spec->priority;
+    scheduling.sched_priority = priority;
     if (error == 0) error = pthread_attr_setschedparam(&attributes, &scheduling);
     if (error == 0) error = pthread_create(&spec->thread, &attributes,
                                             spec->entry, app);
@@ -181,6 +194,28 @@ static uint64_t monotonic_ns(void)
     if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
     return (uint64_t)now.tv_sec * UINT64_C(1000000000) +
            (uint64_t)now.tv_nsec;
+}
+
+static int wait_for_startup_checks(unsigned int expected)
+{
+    const uint64_t timeout_ns = UINT64_C(1000000000);
+    const struct timespec pause = {0, 1000000L};
+    uint64_t start_ns = monotonic_ns();
+    uint64_t deadline_ns;
+
+    if (start_ns == 0u) return errno == 0 ? EIO : errno;
+    deadline_ns = start_ns + timeout_ns;
+    for (;;) {
+        uint64_t now_ns;
+        int runtime_error = p1_runtime_error();
+
+        if (runtime_error != 0) return runtime_error;
+        if (p1_runtime_startup_checks() >= expected) return 0;
+        now_ns = monotonic_ns();
+        if (now_ns == 0u) return errno == 0 ? EIO : errno;
+        if (now_ns >= deadline_ns) return ETIMEDOUT;
+        if (nanosleep(&pause, NULL) == -1 && errno != EINTR) return errno;
+    }
 }
 
 static int handle_operator_input(void)
@@ -239,6 +274,62 @@ static void close_anomaly_connection(void)
     if (error < 0) p1_runtime_fail(-error);
 }
 
+static int shutdown_application(app_cfg_t *app, thread_spec_t *threads,
+                                size_t thread_count, int cpa_initialized,
+                                int log_initialized)
+{
+    int join_error;
+    int cleanup_error = 0;
+    int error;
+    int runtime_error;
+    uint64_t log_dropped;
+
+    atomic_store_explicit(&app->stop, 1, memory_order_release);
+    if (cpa_initialized) p1_cpa_sync_stop();
+    request_sampler_shutdown();
+    if (rb_signal_event() != 0) {
+        error = errno == 0 ? EIO : errno;
+        fprintf(stderr, "SHUTDOWN_FAIL ring_buffer error=%d\n", error);
+        p1_runtime_fail(error);
+        cleanup_error = error;
+    }
+    join_error = join_started_threads(threads, thread_count);
+    close_anomaly_connection();
+
+    if (cpa_initialized) {
+        error = p1_cpa_sync_destroy();
+        if (error != 0) {
+            fprintf(stderr, "SHUTDOWN_FAIL cpa_sync error=%d\n", error);
+            p1_runtime_fail(error);
+            if (cleanup_error == 0) cleanup_error = error;
+        }
+    }
+    if (log_initialized) {
+        error = p1_log_shutdown();
+        if (error != 0) {
+            fprintf(stderr, "SHUTDOWN_FAIL logger error=%d\n", error);
+            p1_runtime_fail(error);
+            if (cleanup_error == 0) cleanup_error = error;
+        }
+    }
+    log_dropped = p1_log_dropped();
+    error = p1_runtime_destroy_channel();
+    if (error != 0) {
+        fprintf(stderr, "SHUTDOWN_FAIL channel cleanup error=%d\n", error);
+        p1_runtime_fail(error < 0 ? -error : error);
+        if (cleanup_error == 0) cleanup_error = error;
+    }
+
+    runtime_error = p1_runtime_error();
+    if (runtime_error != 0) {
+        fprintf(stderr, "RUNTIME_FAIL errno=%d\n", runtime_error);
+    }
+    if (join_error != 0 || cleanup_error != 0) return 1;
+    fprintf(stderr, "SHUTDOWN_OK overwrites=%u log_dropped=%llu\n",
+            rb_overwrites(), (unsigned long long)log_dropped);
+    return runtime_error == 0 ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     app_cfg_t app;
@@ -255,11 +346,9 @@ int main(int argc, char **argv)
     size_t i;
     uint64_t deadline_ns;
     int stdin_open = 1;
-    int join_error;
     int error;
     int log_initialized = 0;
     int cpa_initialized = 0;
-    uint64_t log_dropped;
 
     memset(&app, 0, sizeof(app));
     if (parse_arguments(argc, argv, &app, &faults) != 0) {
@@ -312,37 +401,47 @@ int main(int argc, char **argv)
         cpa_initialized = 1;
     }
 
+    if (p1_runtime_error() != 0) {
+        error = p1_runtime_error();
+        goto shutdown;
+    }
+    if (log_initialized) {
+        error = wait_for_startup_checks(1u);
+        if (error != 0) {
+            fprintf(stderr, "THREAD_START_CHECK_FAIL role=logger error=%d\n",
+                    error);
+            p1_runtime_fail(error);
+            goto shutdown;
+        }
+    }
+
     for (i = 0; i < thread_count; ++i) {
+        unsigned int expected_checks = p1_runtime_startup_checks() + 1u;
+
+        if (p1_runtime_error() != 0) {
+            error = p1_runtime_error();
+            goto shutdown;
+        }
         error = start_thread(&threads[i], &app);
         if (error != 0) {
             fprintf(stderr, "THREAD_CREATE_FAIL role=%s error=%d\n",
                     threads[i].role, error);
-            atomic_store_explicit(&app.stop, 1, memory_order_release);
-            if (cpa_initialized) p1_cpa_sync_stop();
-            request_sampler_shutdown();
-            (void)rb_signal_event();
-            (void)join_started_threads(threads, thread_count);
-            close_anomaly_connection();
-            if (cpa_initialized) (void)p1_cpa_sync_destroy();
-            if (log_initialized) (void)p1_log_shutdown();
-            (void)p1_runtime_destroy_channel();
-            return 1;
+            p1_runtime_fail(error);
+            goto shutdown;
+        }
+        error = wait_for_startup_checks(expected_checks);
+        if (error != 0) {
+            fprintf(stderr, "THREAD_START_CHECK_FAIL role=%s error=%d\n",
+                    threads[i].role, error);
+            p1_runtime_fail(error);
+            goto shutdown;
         }
     }
 
     deadline_ns = monotonic_ns();
     if (deadline_ns == 0u) {
         p1_runtime_fail(errno == 0 ? EIO : errno);
-        atomic_store_explicit(&app.stop, 1, memory_order_release);
-        if (cpa_initialized) p1_cpa_sync_stop();
-        request_sampler_shutdown();
-        (void)rb_signal_event();
-        (void)join_started_threads(threads, thread_count);
-        close_anomaly_connection();
-        if (cpa_initialized) (void)p1_cpa_sync_destroy();
-        if (log_initialized) (void)p1_log_shutdown();
-        (void)p1_runtime_destroy_channel();
-        return 1;
+        goto shutdown;
     }
     deadline_ns += (uint64_t)app.duration_s * UINT64_C(1000000000);
     for (;;) {
@@ -351,6 +450,7 @@ int main(int argc, char **argv)
         int timeout_ms = 100;
         int polled;
 
+        if (p1_runtime_error() != 0) break;
         if (current_ns == 0u) {
             p1_runtime_fail(errno == 0 ? EIO : errno);
             break;
@@ -375,31 +475,7 @@ int main(int argc, char **argv)
         }
     }
 
-    atomic_store_explicit(&app.stop, 1, memory_order_release);
-    if (cpa_initialized) p1_cpa_sync_stop();
-    request_sampler_shutdown();
-    (void)rb_signal_event();
-    join_error = join_started_threads(threads, thread_count);
-    close_anomaly_connection();
-    if (cpa_initialized) {
-        error = p1_cpa_sync_destroy();
-        if (error != 0) fprintf(stderr, "SHUTDOWN_FAIL cpa_sync error=%d\n", error);
-    }
-    if (log_initialized) {
-        error = p1_log_shutdown();
-        if (error != 0) fprintf(stderr, "SHUTDOWN_FAIL logger error=%d\n", error);
-    }
-    log_dropped = p1_log_dropped();
-    if (p1_runtime_destroy_channel() != 0) {
-        fprintf(stderr, "SHUTDOWN_FAIL channel cleanup\n");
-        return 1;
-    }
-    if (join_error != 0) return 1;
-    if (p1_runtime_error() != 0) {
-        fprintf(stderr, "RUNTIME_FAIL errno=%d\n", p1_runtime_error());
-        return 1;
-    }
-    fprintf(stderr, "SHUTDOWN_OK overwrites=%u log_dropped=%llu\n",
-            rb_overwrites(), (unsigned long long)log_dropped);
-    return 0;
+shutdown:
+    return shutdown_application(&app, threads, thread_count, cpa_initialized,
+                                log_initialized);
 }

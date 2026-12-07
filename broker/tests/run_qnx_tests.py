@@ -11,10 +11,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / "build/p3-verification/phase1"
 TARGET = os.environ.get("QNX_TEST_TARGET", "root@192.168.56.101")
+SSH_CONFIG = os.environ.get("QNX_TEST_SSH_CONFIG")
 NAMES = ("test_abi", "test_cfg", "test_crc", "test_rt", "test_log", "test_sensor_logic", "test_ringbuf", "test_headers_1", "test_headers_2", "test_headers_3", "test_headers_4")
 REMOTE = "/tmp/p3-common-v1"
-SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-c", "aes256-ctr", "-m", "hmac-sha2-256", TARGET]
-SCP = ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-c", "aes256-ctr", "-o", "MACs=hmac-sha2-256"]
+SSH = ["ssh"] + (["-F", SSH_CONFIG] if SSH_CONFIG else []) + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", TARGET]
+SCP = ["scp", "-q"] + (["-F", SSH_CONFIG] if SSH_CONFIG else []) + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 
 def run(args, log):
     result = subprocess.run(args, cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)

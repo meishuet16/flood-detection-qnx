@@ -21,6 +21,6 @@ test ! -e /dev/name/local/flood_broker
  run(SCP+[SSH[-1]+':/tmp/p3-events-log/broker.csv',str(runner.E/'event-audit.csv')],'events-audit-transfer.txt')
  import csv
  with (runner.E/'event-audit.csv').open(newline='') as f:rows=list(csv.DictReader(f))
- assert len([r for r in rows if r['event']=='EVENT_SENT'])==6
+ assert len([r for r in rows if r['event']=='EVENT_SENT'])==10
  assert len([r for r in rows if r['event']=='DISCONNECT'])>=9
  print('PASS actual QNX registered events, bounded subscriptions and connection cleanup')

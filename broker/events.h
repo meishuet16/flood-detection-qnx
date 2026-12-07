@@ -6,6 +6,9 @@ int broker_events_shutdown(void);
 /* Called only after ordered validation; pure bounded copies under private lock. */
 int broker_events_accept(const flood_hdr_t *h,const sensor_rec_t *record,void *context);
 typedef struct {int scoid;rcvid_t rcvid;uint64_t now;const struct sigevent *event;} broker_event_context_t;
-void broker_events_hint(int scoid,int level,uint64_t now);
+/* Companion tuple is untrusted until matched to an accepted record from the
+ * same server-side connection. */
+void broker_events_anomaly(int scoid,uint32_t seq,int level,uint64_t now);
+void broker_events_reject(int scoid,uint32_t seq,uint64_t now);
 int broker_events_disconnect(int scoid);
 #endif
