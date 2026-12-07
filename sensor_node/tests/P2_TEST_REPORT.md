@@ -48,10 +48,25 @@ Max observed 1.99 us (baseline run), budget Ci = 2 ms.
   latency 0.036 ms; `ack` accepted, CRITICAL held because level stays high.
 - Watchdog max execution 3.3 us (budget 1 ms).
 
+### Unit tests on QNX (`tests/p2_build_test.sh`)
+
+- `test_watchdog_qnx` (P2-08): sampler heartbeat stopped 1 s -> `HB_MISS sampler`,
+  DEGRADED on, recovered after kicks resume. PASS. Max tick 0.27 ms.
+- `test_selftest_qnx` (P2-09): priority 21 instead of 30 reported as error
+  (EPROTO), correct priority passes. PASS.
+- `cpc_deadlock_qnx` (P2-10, optional), 5 s each: baseline (opposite lock
+  order) 47 iterations / 47 timeouts recovered, never hung; resolution
+  (uniform order) 1626 iterations / 0 timeouts.
+
+### Safety interlock (P2-07)
+
+All runs above had **no broker running**; CRITICAL still fired locally in
+`flash` (0.036 ms). A run with a real broker killed mid-run waits for P3.
+
 ## Not yet tested
 
-- Watchdog HB_MISS -> DEGRADED needs P4's `stall_sampler` harness.
-- CRITICAL with broker killed (needs P3's broker).
+- Watchdog stall inside the full `sensor_node` (needs a sampler stall hook).
+- CRITICAL with a real broker killed mid-run (needs P3's broker).
 - 60 s x 3 runs, `.kev` traces and System Profiler screenshots.
 
 ## Reproduce
