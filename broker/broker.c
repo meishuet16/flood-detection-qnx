@@ -51,6 +51,7 @@ static int options(int argc,char **argv,broker_options_t *o) {
 typedef struct {int chid,id,allow_test;} worker_args_t;
 static _Atomic int stopping,worker_error;
 static _Atomic unsigned replies,transport_errors,terminal_failures,log_drops;
+static _Atomic unsigned active_requests,max_active,handled[2];
 static void audit(const char *event,uint32_t seq,int64_t a,int64_t b,const char *note) {
  int e=tlog_emit("server",event,seq,a,b,note);
  if(e) atomic_fetch_add(&log_drops,1);
@@ -62,9 +63,12 @@ static void finish(rcvid_t rcvid,int error,const void *reply,size_t length) {
  if(rc==-1) {atomic_fetch_add(&terminal_failures,1);audit("REPLY_FAIL",0,errno,0,"terminal call failed");}
  else if(error) atomic_fetch_add(&transport_errors,1);
  else atomic_fetch_add(&replies,1);
+ atomic_fetch_sub(&active_requests,1);
 }
 static void *server(void *arg) {
  worker_args_t *w=arg;
+ int startup=rt_print_self(w->id ? "broker-server-1":"broker-server-0",SCHED_FIFO,PRIO_BROKER);
+ if(startup) {atomic_store(&worker_error,-startup);return NULL;}
  while(!atomic_load(&stopping)) {
   union {struct _pulse pulse;uint16_t type;unsigned char bytes[P3_TEST_BUFFER_SIZE];} buffer;
   struct _msg_info info;memset(&buffer,0,sizeof(buffer));memset(&info,0,sizeof(info));
@@ -83,7 +87,16 @@ static void *server(void *arg) {
    } else audit("PULSE",0,buffer.pulse.code,buffer.pulse.value.sival_int,"no application action");
    continue;
   }
-  audit("MSG_RX",0,info.msglen,info.srcmsglen,"received");
+  unsigned active=atomic_fetch_add(&active_requests,1)+1;
+  unsigned high=atomic_load(&max_active);
+  while(active>high && !atomic_compare_exchange_weak(&max_active,&high,active)) {}
+  atomic_fetch_add(&handled[w->id],1);
+  int received_policy=0,received_priority=0;
+  int scheduling_error=rt_get_sched(&received_policy,&received_priority);
+  char detail[100];
+  int formatted=snprintf(detail,sizeof(detail),"worker=%d rcvid=%lld policy=%d priority=%d",w->id,(long long)rcvid,received_policy,received_priority);
+  if(formatted<0 || scheduling_error) {finish(rcvid,EIO,NULL,0);atomic_store(&worker_error,EIO);continue;}
+  audit("MSG_RX",0,info.msglen,info.srcmsglen,detail);
   if(info.msglen<(int)sizeof(uint16_t)) {finish(rcvid,EBADMSG,NULL,0);continue;}
   if(buffer.type==_IO_CONNECT) {finish(rcvid,0,NULL,0);continue;}
   if(info.srcmsglen>(ssize_t)sizeof(buffer)) {finish(rcvid,EMSGSIZE,NULL,0);continue;}
@@ -93,13 +106,12 @@ static void *server(void *arg) {
    if(request.version!=P3_TEST_VERSION || request.delay_ms>P3_TEST_MAX_DELAY_MS) {finish(rcvid,EINVAL,NULL,0);continue;}
    if(info.dstmsglen<(ssize_t)sizeof(p3_test_reply_t)) {finish(rcvid,EMSGSIZE,NULL,0);continue;}
    p3_test_reply_t reply={.nonce=request.nonce,.worker=w->id};
-   int policy=0,priority=0;int e=rt_get_sched(&policy,&priority);
-   if(e) {finish(rcvid,EIO,NULL,0);continue;}
-   reply.policy=policy;reply.priority=priority;
+   reply.policy=received_policy;reply.priority=received_priority;
    if(request.delay_ms) {struct timespec delay={0,(long)request.delay_ms*1000000L};while(nanosleep(&delay,&delay)==-1) {if(errno!=EINTR) {atomic_store(&worker_error,errno);break;}}}
    finish(rcvid,0,&reply,sizeof(reply));continue;
   }
   if(buffer.type==FLOOD_MSG_TYPE) {
+   if(info.dstmsglen<(ssize_t)sizeof(flood_reply_t)) {finish(rcvid,EMSGSIZE,NULL,0);continue;}
    flood_reply_t reply={.status=E_POLICY,.seq_ack=0};
    finish(rcvid,0,&reply,sizeof(reply)); /* unsupported, NOT validated */
   } else finish(rcvid,ENOSYS,NULL,0);
@@ -116,10 +128,20 @@ int main(int argc,char **argv) {
  name_attach_t *service=name_attach(NULL,BROKER_NAME,0);
  if(!service) {perror("name_attach");(void)tlog_shutdown();return 1;}
  printf("BROKER_READY name=%s chid=%d mode=%d duration=%u seed=%u scenario=%s test_handshake=%d\n",BROKER_NAME,service->chid,o.mode,o.duration,o.seed,o.scenario,o.test_handshake);fflush(stdout);
- worker_args_t args={.chid=service->chid,.id=0,.allow_test=o.test_handshake};
- pthread_t thread;int created=0;
- int create_error=pthread_create(&thread,NULL,server,&args);
- if(!create_error) created=1;
+ worker_args_t args[2];pthread_t threads[2];unsigned created=0;
+ pthread_attr_t attributes;int attr_ready=0;
+ int create_error=pthread_attr_init(&attributes);if(!create_error) attr_ready=1;
+ struct sched_param nominal={0};nominal.sched_priority=PRIO_BROKER;
+ if(!create_error) create_error=pthread_attr_setinheritsched(&attributes,PTHREAD_EXPLICIT_SCHED);
+ if(!create_error) create_error=pthread_attr_setschedpolicy(&attributes,SCHED_FIFO);
+ if(!create_error) create_error=pthread_attr_setschedparam(&attributes,&nominal);
+ for(unsigned i=0;!create_error && i<2;++i) {
+  args[i]=(worker_args_t){.chid=service->chid,.id=(int)i,.allow_test=o.test_handshake};
+  create_error=pthread_create(&threads[i],&attributes,server,&args[i]);
+  if(!create_error) ++created;
+ }
+ if(attr_ready) {int e=pthread_attr_destroy(&attributes);if(e && !create_error) create_error=e;}
+ if(create_error) fprintf(stderr,"worker creation error=%d\n",create_error);
  uint64_t now=0,start=0;int result=create_error ? 1:0;
  if(rt_now_ns(&start)) result=1;
  while(!result && !interrupted && !atomic_load(&worker_error)) {
@@ -129,8 +151,9 @@ int main(int argc,char **argv) {
   if(nanosleep(&pause,NULL)==-1 && errno!=EINTR) {perror("nanosleep");result=1;}
  }
  atomic_store(&stopping,1);
- if(created && pthread_join(thread,NULL)) result=1;
- if(atomic_load(&worker_error)) result=1;
+ for(unsigned i=0;i<created;++i) {int e=pthread_join(threads[i],NULL);if(e) {fprintf(stderr,"join error=%d\n",e);result=1;}}
+ printf("BROKER_POOL created=%u handled0=%u handled1=%u max_active=%u\n",created,atomic_load(&handled[0]),atomic_load(&handled[1]),atomic_load(&max_active));
+ if(atomic_load(&worker_error) || atomic_load(&terminal_failures)) result=1;
  printf("BROKER_COUNTS replies=%u errors=%u terminal_failures=%u log_drops=%u\n",atomic_load(&replies),atomic_load(&transport_errors),atomic_load(&terminal_failures),atomic_load(&log_drops));
  if(name_detach(service,0)==-1) {perror("name_detach");result=1;}
  if(tlog_shutdown()) result=1;

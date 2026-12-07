@@ -1,6 +1,6 @@
 # Integration contracts and pending dependencies
 
-Status: Phase 1 common v1 is independently verified; full production integration is pending. Frozen requirements section 3.2/3.3 controls existing structures and constants. Additional proposals remain unapproved until group confirmation. No member production code is replaced with fixtures.
+Status: Phase 1 common v1 and Phase 2 basic IPC lifecycle are independently verified; full production integration is pending. Frozen requirements section 3.2/3.3 controls existing structures and constants. Additional proposals remain unapproved until group confirmation. No member production code is replaced with fixtures.
 
 ## TODO(P1): common runtime and logger adoption
 
@@ -40,3 +40,7 @@ Status: Phase 1 common v1 is independently verified; full production integration
 The final workflow override authorizes safe normal phase merges/pushes without a PR after relevant QNX acceptance and regression checks. Keep p3-broker as the development branch. Do not force-push, bypass protection or overwrite member work. Full-system blockers from absent member modules must remain explicit; independent common-v1 acceptance does not mean full-system PASS.
 
 Phase 1 implementation touched common/, P3 tests, Makefile and P3 documentation only. No P1/P2/P4 production files were modified. Codex assisted the work and QNX verification; preserve this disclosure for the academic AI declaration.
+
+## P3 Phase 2 status
+
+broker/broker.c now registers flood_broker and runs two FIFO-25 receivers on one name_attach channel. Only the explicit --test-handshake diagnostic is enabled for tests; it is disabled by default. Frozen flood application requests are rejected with E_POLICY and are never stored as accepted data. Native CONNECT, length/transport errors, pulses and bounded shutdown are supported. This is basic P3-01/02/03 and request-lifecycle evidence only, not completed P3-06 security validation. See P3_PHASE2_HANDOFF.md for actual tests and remaining work.

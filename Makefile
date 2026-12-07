@@ -95,3 +95,7 @@ $(OUT)/ipc_security_broker: broker/broker.c broker/test_protocol.h common/rt_uti
 broker-client: $(OUT)/ipc_smoke_client
 $(OUT)/ipc_smoke_client: broker/tests/ipc_smoke_client.c broker/test_protocol.h $(HEADERS) common/rt_util.c | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker broker/tests/ipc_smoke_client.c common/rt_util.c -o $@
+
+.PHONY: test-broker
+test-broker: broker-basic broker-client
+	$(PYTHON) broker/tests/run_broker_tests.py
