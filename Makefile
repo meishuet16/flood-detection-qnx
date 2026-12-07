@@ -150,9 +150,15 @@ $(OUT)/event_lifecycle_client: broker/tests/event_lifecycle_client.c common/crc3
 $(OUT)/test_event_log_drops: broker/tests/test_event_log_drops.c broker/events.c broker/events.h common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker -DP3_EVENT_TEST_HOOKS broker/events.c broker/tests/test_event_log_drops.c common/rt_util.c -o $@
 
-.PHONY: test-recovery
+.PHONY: test-recovery test-reply-failure
 test-recovery: broker-basic $(OUT)/recovery_test_client
 	$(PYTHON) broker/tests/run_recovery_tests.py
+test-reply-failure: $(OUT)/ipc_security_broker_reply_gate $(OUT)/reply_failure_client
+	$(PYTHON) broker/tests/run_reply_failure_tests.py
+$(OUT)/ipc_security_broker_reply_gate: $(BROKER) broker/events.h broker/policy.h broker/validate.h broker/state.h $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -DTLOG_CAPACITY=2048 -DP3_TEST_REPLY_GATE $(BROKER) $(COMMON) -o $@
+$(OUT)/reply_failure_client: broker/tests/reply_failure_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/reply_failure_client.c common/crc32.c common/rt_util.c -o $@
 $(OUT)/recovery_test_client: broker/test_assert.h broker/tests/recovery_client.c broker/test_protocol.h common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker broker/tests/recovery_client.c common/rt_util.c -o $@
 
@@ -161,7 +167,7 @@ p3-test-client: $(OUT)/test_client
 $(OUT)/test_client: broker/test_client.c | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) $< -o $@
 # Actual QNX P3 acceptance is part of make test, not a host-only mock.
-test: test-security test-telemetry test-events test-recovery test-broker
+test: test-security test-telemetry test-events test-recovery test-reply-failure test-broker
 test-security test-telemetry test-events test-recovery: p3-test-client
 
 .PHONY: test-longrun test-clock-overhead acceptance

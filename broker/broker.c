@@ -77,6 +77,24 @@ static void timing_end(void) {
  if(n<0 || (size_t)n>=sizeof(note)){atomic_store(&worker_error,EIO);return;}
  audit("TIMING",timing_seq,(int64_t)(cpu-timing_cpu),(int64_t)(elapsed-timing_elapsed),note);timing_active=0;
 }
+#ifdef P3_TEST_REPLY_GATE
+static _Atomic int test_reply_failure_injected;
+/* Deterministic test-only rendezvous after MsgInfo and before MsgReply. This
+ * code is absent from the production broker build. */
+static void test_reply_gate(void) {
+ const char *directory=getenv("P3_TEST_REPLY_GATE_DIR");
+ if(!directory || !*directory) return;
+ char entered[512],release[512];
+ int a=snprintf(entered,sizeof(entered),"%s/before_reply",directory);
+ int b=snprintf(release,sizeof(release),"%s/release",directory);
+ if(a<0 || (size_t)a>=sizeof(entered) || b<0 || (size_t)b>=sizeof(release)) return;
+ FILE *marker=fopen(entered,"w");if(marker)fclose(marker);
+ const struct timespec tick={0,1000000L};
+ for(unsigned i=0;i<3000u && access(release,F_OK)!=0;++i) {
+  while(nanosleep(&tick,NULL)==-1 && errno==EINTR) {}
+ }
+}
+#endif
 /* A request is owned by the receiving worker until this single terminal call.
  * Failed terminal operations are recorded, never retried with a second reply. */
 static void finish(rcvid_t rcvid,int error,const void *reply,size_t length) {
@@ -88,9 +106,31 @@ static void finish(rcvid_t rcvid,int error,const void *reply,size_t length) {
   timing_end();atomic_fetch_sub(&active_requests,1);return;
  }
  if(pending.flags&_NTO_MI_UNBLOCK_REQ) {error=ETIMEDOUT;atomic_fetch_add(&cancelled,1);audit("REQUEST_CANCEL",0,rcvid,error,"owner observes kernel unblock flag");}
- int rc=error ? MsgError(rcvid,error):MsgReply(rcvid,0,reply,length);
+#ifdef P3_TEST_REPLY_GATE
+ int injected_reply_failure=0;rcvid_t terminal_rcvid=rcvid;
+ if(timing_kind==MSG_SENSOR && timing_seq==1) {
+  int expected=0;
+  if(atomic_compare_exchange_strong(&test_reply_failure_injected,&expected,1)) {
+   test_reply_gate();
+   if(!error && getenv("P3_TEST_FORCE_REPLY_ESRCH")) {
+    terminal_rcvid=(rcvid_t)-1;injected_reply_failure=1;
+   }
+  }
+ }
+#endif
+ int rc=error ? MsgError(rcvid,error):MsgReply(
+#ifdef P3_TEST_REPLY_GATE
+  terminal_rcvid,
+#else
+  rcvid,
+#endif
+  0,reply,length);
  if(rc==-1) {
   int e=errno;
+#ifdef P3_TEST_REPLY_GATE
+  if(injected_reply_failure) {atomic_fetch_add(&abandoned,1);audit("REPLY_FAIL",timing_seq,e,0,"test injected invalid rcvid after accepted state update; sender canceled");}
+  else
+#endif
   if(e==ESRCH || e==EBADF) {atomic_fetch_add(&abandoned,1);audit("CLIENT_GONE",0,e,0,"client left during terminal operation");}
   else {atomic_fetch_add(&terminal_failures,1);audit("REPLY_FAIL",0,e,0,"terminal call failed");}
  } else if(error) atomic_fetch_add(&transport_errors,1);
