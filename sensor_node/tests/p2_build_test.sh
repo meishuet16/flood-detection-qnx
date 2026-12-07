@@ -11,4 +11,9 @@ qcc $CFLAGS sensor_node/tests/test_watchdog_qnx.c sensor_node/watchdog.c \
     sensor_node/shared_state.c sensor_node/p1_log.c sensor_node/p1_runtime.c \
     -o "$OUT/test_watchdog_qnx"
 
-echo "built: $OUT/test_watchdog_qnx"
+qcc $CFLAGS sensor_node/tests/test_selftest_qnx.c sensor_node/p1_runtime.c \
+    -o "$OUT/test_selftest_qnx"
+
+qcc $CFLAGS sensor_node/tests/cpc_deadlock_qnx.c -o "$OUT/cpc_deadlock_qnx"
+
+echo "built: test_watchdog_qnx test_selftest_qnx cpc_deadlock_qnx in $OUT"
