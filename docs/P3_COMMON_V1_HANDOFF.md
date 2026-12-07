@@ -1,4 +1,4 @@
-# Common v1 handoff — Phase 1
+# Common v1 handoff â€” Phase 1
 
 ## Delivered scope
 
@@ -37,11 +37,11 @@ QNX results: all seven PASS. Timer test receives three bounded 10-ms pulses; sch
 
 make all fails explicitly with missing production source paths. This is the expected integration blocker, not a toolchain failure. No tests validate production broker reject logic or registered event delivery yet. No existing member source, scripts, tests or report was modified.
 
-Coverage: shared requirements 3.2/3.3/3.4 infrastructure, P3's common-v1 portion of 6.2 and Phase 1 milestones 1.1–1.6. P3-01 through P3-11 broker acceptance belongs to later phases.
+Coverage: shared requirements 3.2/3.3/3.4 infrastructure, P3's common-v1 portion of 6.2 and Phase 1 milestones 1.1â€“1.6. P3-01 through P3-11 broker acceptance belongs to later phases.
 
 ## Commits and next steps
 
-The first five milestones are 3ebccd1 (ABI), 2940e84 (configuration), c4f9c88 (CRC), 539f634 (RT utilities), 2d02609 (logger). The sixth commit adds the build/test workflow and this handoff; use git log for its final hash. Stage only P3-owned files. Push and PR publication require user approval; do not merge main.
+The first five milestones are 3ebccd1 (ABI), 2940e84 (configuration), c4f9c88 (CRC), 539f634 (RT utilities), 2d02609 (logger). The sixth commit adds the build/test workflow and this handoff; use git log for its final hash. The final workflow override authorizes phase-level pushes and merges into main after acceptance and regression tests. No PR is required. Never bypass branch protection or force-push. Continue development on p3-broker after publication. Necessary member-side compatibility changes require minimal edits, regression checks and documentation in INTEGRATION_CONTRACTS.md.
 
 ## AI assistance record
 
