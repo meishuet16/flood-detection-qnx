@@ -65,17 +65,19 @@ static _Thread_local uint64_t timing_cpu,timing_elapsed;
 static _Thread_local uint32_t timing_seq;
 static _Thread_local unsigned timing_kind,timing_source;
 static _Thread_local int timing_priority,timing_active;
-static uint64_t cpu_now(void) {
- struct timespec t;if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&t)==-1){atomic_store(&worker_error,errno);return 0;}
- return (uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec;
+static int cpu_now(uint64_t *out) {
+ struct timespec t;if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&t)==-1)return errno;
+ *out=(uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec;return 0;
 }
 static void timing_end(void) {
  if(!timing_active)return;
- uint64_t cpu=cpu_now(),elapsed=0;
- if(rt_now_ns(&elapsed)){atomic_store(&worker_error,EIO);return;}
+ uint64_t cpu=0,elapsed=0;int error=cpu_now(&cpu);
+ if(!error)error=rt_now_ns(&elapsed);
+ timing_active=0;
+ if(error || cpu<timing_cpu || elapsed<timing_elapsed){atomic_store(&worker_error,error ? error:EIO);return;}
  char note[160];int n=snprintf(note,sizeof(note),"lock_scope_ns=%llu priority=%d kind=%u src=%u",(unsigned long long)broker_lock_timing_ns(),timing_priority,timing_kind,timing_source);
  if(n<0 || (size_t)n>=sizeof(note)){atomic_store(&worker_error,EIO);return;}
- audit("TIMING",timing_seq,(int64_t)(cpu-timing_cpu),(int64_t)(elapsed-timing_elapsed),note);timing_active=0;
+ audit("TIMING",timing_seq,(int64_t)(cpu-timing_cpu),(int64_t)(elapsed-timing_elapsed),note);
 }
 #ifdef P3_TEST_REPLY_GATE
 static _Atomic int test_reply_failure_injected;
@@ -170,12 +172,15 @@ static void *server(void *arg) {
    } else audit("PULSE",0,buffer.pulse.code,buffer.pulse.value.sival_int,"no application action");
    continue;
   }
-  timing_cpu=cpu_now();if(rt_now_ns(&timing_elapsed)){atomic_store(&worker_error,EIO);break;}
-  broker_lock_timing_reset();timing_seq=0;timing_source=0;timing_kind=0;timing_priority=0;timing_active=1;
+  timing_active=0;broker_lock_timing_reset();timing_seq=0;timing_source=0;timing_kind=0;timing_priority=0;
   unsigned active=atomic_fetch_add(&active_requests,1)+1;
   unsigned high=atomic_load(&max_active);
   while(active>high && !atomic_compare_exchange_weak(&max_active,&high,active)) {}
   atomic_fetch_add(&handled[w->id],1);
+  uint64_t cpu_start=0,elapsed_start=0;int clock_error=cpu_now(&cpu_start);
+  if(!clock_error)clock_error=rt_now_ns(&elapsed_start);
+  if(clock_error){atomic_store(&worker_error,clock_error);finish(rcvid,EIO,NULL,0);continue;}
+  timing_cpu=cpu_start;timing_elapsed=elapsed_start;timing_active=1;
   int received_policy=0,received_priority=0;
   int scheduling_error=rt_get_sched(&received_policy,&received_priority);
   struct _client_info peer;memset(&peer,0,sizeof(peer));
@@ -217,7 +222,7 @@ static void *server(void *arg) {
   if(n<0 || (size_t)n>=sizeof(detail)) {atomic_store(&worker_error,EIO);}
   audit(status>0 ? "MSG_UNSUPPORTED":status ? "MSG_REJ":"MSG_OK",header.seq,header.src_id,status,detail);
   if(!status && header.kind==MSG_TELEMETRY_REQ) {
-   flood_telemetry_reply_t snapshot={0};snapshot.reply.seq_ack=header.seq;
+   flood_telemetry_reply_t snapshot;memset(&snapshot,0,sizeof(snapshot));snapshot.reply.seq_ack=header.seq;
    snapshot.snapshot_version=1;snapshot.snapshot_bytes=sizeof(snapshot);
    if(rt_now_ns(&snapshot.snapshot_ts_ns)) {finish(rcvid,EIO,NULL,0);continue;}
    snapshot.has_sensor=(uint32_t)view.has_sensor;snapshot.latest_sensor=view.latest;
