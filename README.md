@@ -115,7 +115,7 @@ CP-B was tested using six 60-second runs, with the same seed, scenario and corre
 
 The separate ten-minute ring-buffer test processed 6,000 records without skipped samples. Mean sampling intervals in the six CP-B runs were within 0.003 ms of 100 ms, although the maximum observed interval spread was 69.589 ms.
 
-**Current status:** P1 has passed independent tests. The six runs used temporary P2/P3 stubs, with no production broker. Out-of-order attempts are not broker rejection counts. Separate fake-broker tests exercised replay rejection and reconnect behavior. A real application trace was captured. Full-system CP-A, production IPC, watchdog, dashboard and the 20 ms actuator deadline still require integrated verification.
+**Current status:** the P1/P3 candidate has passed QNX integration with the latest P2 production-source snapshot. The run verified accepted-sample-correlated anomaly delivery, normal and flash operation, manual acknowledgement, a CP-A handshake smoke test, flood transitions, watchdog stall/recovery, broker restart/reconnection, replay rejection and the tested coordinated restart order. P3 `make acceptance` also passed, including 600 successful requests over 60 seconds. These SIL builds use disposable fixture tokens. P2 sources are still on the member branch; approved production tokens and P4 telemetry/bridge/harness/dashboard sources are still unavailable. The CP-A run was 3 seconds rather than the full 60-second experiment, and VM timing does not establish a hardware deadline guarantee.
 
 See [P1 test results and acceptance status](sensor_node/tests/P1_TRACEABILITY.md) for the complete evidence index.
 

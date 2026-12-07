@@ -1,6 +1,6 @@
 # Integration contracts and owner dependencies
 
-Current P3 baseline is implemented and independently tested through Phases 3â€“6. The project requester approved the revised replay/timestamp/snapshot/subscription decisions. P1/P4 adoption remains distinct from that authorization; no member approval is invented. Older proposals are historical and do not block independent implementation.
+Current P3 baseline is implemented and independently tested through Phases 3â€“6. The project requester approved the revised replay/timestamp/snapshot/subscription decisions and the P1/P3 anomaly compatibility integration. P4 production-client adoption remains separate. Older proposals are historical and do not block independent implementation.
 
 ## Shared messages and accepted state
 
@@ -8,7 +8,7 @@ Existing native QNX x86_64 layouts remain header 32, sensor 32, sensor message64
 
 Tokens are externally supplied as FLOOD_TOKEN_SENSOR/ACTUATOR/TELEMETRY/HARNESS; the production Makefile maps the sensor value to P1_SENSOR_TOKEN_VALUE. No production defaults are shipped. Fixture values in tests are explicitly local demonstration inputs. Static tokens are demonstration authentication and neither encryption nor protection against an attacker who knows them.
 
-Source-wide accepted sequence is strictly greater than the source high-water, shared across all its connections and message kinds. Rejects do not advance it. Equal means duplicate; lower means out-of-order; initial sequence 0 is replay but not an accepted-record duplicate. UINT32_MAX cannot wrap to1 within a live broker. Disconnect retains high-water/latest sensor/counters; broker process restart resets nonpersistent state. TODO(P1): coordinate a sender process restart that restarts sequence at 1 while the broker stays alive; no implicit epoch, persistent ledger or disconnect reset is invented.
+Source-wide accepted sequence is strictly greater than the source high-water, shared across all its connections and message kinds. Rejects do not advance it. Equal means duplicate; lower means out-of-order; initial sequence 0 is replay but not an accepted-record duplicate. UINT32_MAX cannot wrap to1 within a live broker. Disconnect retains high-water/latest sensor/counters; broker process restart resets nonpersistent state. Latest-source QNX evidence confirms the operational coordination rule: stop/restart the broker before restarting P1 when its sequence resets to 1. Restarting P1 while the broker remains live was also tested and all 30 replayed records were rejected. This does not provide a persistent ledger or sequence epoch.
 
 CLOCK_MONOTONIC is used throughout. Header send time and immutable sample acquisition time are separate; zero/future times are stale, exact age 500 ms passes, sample later than send is stale. Validate before subtraction. h.seq must equal rec.seq. Water0..10000 mm, risk0..4, quality low four bits are checked. No undocumented rain/flow/temp/humidity physical range is imposed. Fault flags do not waive numeric checks.
 
@@ -26,7 +26,7 @@ Subscriptions use an opaque registered/updateable event and live subscribing thr
 
 |Owner|Required action|Current evidence / limit|
 |---|---|---|
-|P1|Agree coordinated sender sequence restart|Immutable adapter/CRC/token fixture, normal acceptance and actual broker-restart reconnect tested; sender-restart reset deliberately refused. Worker startup/runtime fail-fast regression is now rerun with the latest P2 source set|
+|P1|Enforce the tested coordinated sender sequence restart|Latest-source QNX run accepted 30 records after a fresh broker restart; the same 30 records were rejected when P1 restarted against a live broker. No persistent ledger or sequence epoch is implemented|
 |P2 / integration owner|Review integration of production safety files into main|Latest origin/p2-actuator b56aa9e is assembled in an isolated worktree and QNX-tested with candidate P1/P3. P2-owned files remain on the member branch; this work does not merge or rewrite P2|
 |P4|Provide telemetry/bridge/harness/dashboard and adopt exact snapshot/registered-event interfaces|No P4 branch/modules in latest fetched inventory. P3 test clients are not production substitutes|
 |P1/P2/P4|Review stall_sampler timing semantics before deadline claims|Older P2 output treated last-good-sample age as actuator latency. Latest P2 logs DEGRADED_OUT as data age; the fresh run measures watchdog HB_MISS to first actuator OUTPUT separately|
