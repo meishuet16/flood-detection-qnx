@@ -1,4 +1,5 @@
 """Phase 2 real-QNX broker acceptance; does not validate production security."""
+from evidence import preserve
 import csv
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ def run(args, evidence):
     return text
 
 def main():
+    preserve(EVIDENCE)
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     run(SSH + ["mkdir -p /tmp/p3-phase2"], "prepare.txt")
     for name in ("ipc_security_broker", "ipc_smoke_client"):

@@ -35,5 +35,13 @@ test ! -e /dev/name/local/flood_broker
  assert 'SECURITY_STATE accepted=600 rejected=0' in out and 'BROKER_STOP result=0' in out and 'terminal_failures=0 log_drops=0' in out
  for remote,name in [('/tmp/p3-longrun-log/broker.csv','longrun-broker.csv'),('/tmp/p3-application.kev','application.kev')]:run(SCP+[SSH[-1]+':'+remote,str(E/name)],name+'-transfer.txt')
  manifest={p.name:{'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in E.iterdir() if p.is_file() and p.suffix in ('.kev','.csv')}
+ manifest['executed_binaries']={n:hashlib.sha256((ROOT/'build/common-v1'/n).read_bytes()).hexdigest() for n in ('ipc_security_broker','longrun_test_client')}
  (E/'raw-evidence-manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
+ import summarize_timing
+ summarize_timing.main()
+ with (E/'application-trace.txt').open('w',encoding='utf-8') as trace:
+  parsed=subprocess.run(['traceprinter','-f',str(E/'application.kev')],stdout=trace,stderr=subprocess.PIPE,text=True,timeout=30)
+ assert parsed.returncode==0,parsed.stderr
+ trace_text=(E/'application-trace.txt').read_text(encoding='utf-8')
+ assert all('STR:"'+event+'"' in trace_text for event in ('MSG_RX','MSG_OK','TIMING'))
  print('PASS actual QNX 60-second run, 600 requests at total declared 10/s, complete raw CSV and kernel trace')

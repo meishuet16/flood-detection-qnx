@@ -2,6 +2,7 @@
 #include "crc32.h"
 #include "rt_util.h"
 #include <assert.h>
+#include "../test_assert.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>

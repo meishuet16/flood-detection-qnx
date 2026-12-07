@@ -130,20 +130,20 @@ $(OUT)/test_policy: broker/tests/test_policy.c broker/policy.c broker/policy.h b
 .PHONY: test-telemetry
 test-telemetry: broker-basic $(OUT)/telemetry_test_client
 	$(PYTHON) broker/tests/run_telemetry_tests.py
-$(OUT)/telemetry_test_client: broker/tests/telemetry_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
+$(OUT)/telemetry_test_client: broker/test_assert.h broker/tests/telemetry_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/telemetry_client.c common/crc32.c common/rt_util.c -o $@
 
 .PHONY: test-events
 test-events: broker-basic broker-client $(OUT)/event_test_client
 	$(PYTHON) broker/tests/run_event_tests.py
 	$(PYTHON) broker/tests/run_disconnect_tests.py
-$(OUT)/event_test_client: broker/tests/event_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
+$(OUT)/event_test_client: broker/test_assert.h broker/tests/event_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/event_client.c common/crc32.c common/rt_util.c -o $@
 
 .PHONY: test-recovery
 test-recovery: broker-basic $(OUT)/recovery_test_client
 	$(PYTHON) broker/tests/run_recovery_tests.py
-$(OUT)/recovery_test_client: broker/tests/recovery_client.c broker/test_protocol.h common/rt_util.c $(HEADERS) | $(OUT)
+$(OUT)/recovery_test_client: broker/test_assert.h broker/tests/recovery_client.c broker/test_protocol.h common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker broker/tests/recovery_client.c common/rt_util.c -o $@
 
 .PHONY: p3-test-client
@@ -157,6 +157,6 @@ test-security test-telemetry test-events test-recovery: p3-test-client
 .PHONY: test-longrun acceptance
 test-longrun: broker-basic $(OUT)/longrun_test_client
 	$(PYTHON) broker/tests/run_longrun_tests.py
-$(OUT)/longrun_test_client: broker/tests/longrun_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
+$(OUT)/longrun_test_client: broker/test_assert.h broker/tests/longrun_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/longrun_client.c common/crc32.c common/rt_util.c -o $@
 acceptance: test test-longrun
