@@ -60,7 +60,11 @@ static int start_timer(int chid, int *coid, timer_t *timer)
     period.it_value.tv_sec = 0;
     period.it_value.tv_nsec = (long)PERIOD_WATCHDOG_NS;
     period.it_interval = period.it_value;
-    if (timer_settime(*timer, 0, &period, NULL) == -1) return errno;
+    if (timer_settime(*timer, 0, &period, NULL) == -1) {
+        int error = errno;
+        (void)timer_delete(*timer); /* do not leak the timer on setup failure */
+        return error;
+    }
     return 0;
 }
 
