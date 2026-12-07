@@ -14,6 +14,7 @@
 static int channel_id = -1;
 static int connection_id = -1;
 static _Atomic int runtime_error_code;
+static _Atomic unsigned int startup_check_count;
 
 int p1_runtime_create_channel(void)
 {
@@ -77,20 +78,23 @@ int p1_thread_startup(const char *role, int expected_priority)
     int policy;
     struct sched_param actual;
     int error;
+    int result = 0;
 
     if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)CPU_RUNMASK) == -1) {
         error = errno;
         fprintf(stderr, "THREAD_START_FAIL role=%s operation=runmask errno=%d\n",
                 role, error);
         p1_runtime_fail(error);
-        return error;
+        result = error;
+        goto complete;
     }
     error = pthread_getschedparam(pthread_self(), &policy, &actual);
     if (error != 0) {
         fprintf(stderr, "THREAD_START_FAIL role=%s operation=sched errno=%d\n",
                 role, error);
         p1_runtime_fail(error);
-        return error;
+        result = error;
+        goto complete;
     }
     fprintf(stderr,
             "THREAD_START role=%s policy=%s priority=%d expected=%d runmask=0x%llx\n",
@@ -100,9 +104,17 @@ int p1_thread_startup(const char *role, int expected_priority)
             (unsigned long long)CPU_RUNMASK);
     if (policy != SCHED_FIFO || actual.sched_priority != expected_priority) {
         p1_runtime_fail(EPROTO);
-        return EPROTO;
+        result = EPROTO;
     }
-    return 0;
+
+complete:
+    atomic_fetch_add_explicit(&startup_check_count, 1u, memory_order_release);
+    return result;
+}
+
+unsigned int p1_runtime_startup_checks(void)
+{
+    return atomic_load_explicit(&startup_check_count, memory_order_acquire);
 }
 
 void p1_runtime_fail(int error)

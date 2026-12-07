@@ -2,9 +2,9 @@
 
 ## Current branch and scope
 
-The P1 implementation is on branch `p1-sensor` through commit `5b3e88362fd9e4891a0707136cbf6835a8f6a9f7`, pushed to `origin/p1-sensor`. It is ready for an early integration review PR; no PR was created. The branch contains P1 production-intended code and focused tests, but not P2/P3 production modules. Do not call mock-backed process runs a production L1 pass.
+The P1 implementation is on `p1-sensor`. The branch was fast-forwarded from the fetched `origin/p1-sensor` tip to `origin/main` commit `17a2fc1`, without rewriting history. The fail-fast fix and documentation are P1-owned. P2 production files are not part of this contribution; P3 common code, the security broker and registered-event implementation are inherited from main. The local-header P1/P2 runs and the real P1/P2/P3-linked runs are reported separately below.
 
-The full QNX application used for independent experiments combines the real P1 sampler, fusion, uplink and logger with ignored local copies of `common/` contracts and P2 worker stubs under `sensor_node/tests/.build/mock_*`. Those files, the test token, binaries, logs, CSVs and `.kev` are not tracked or committed.
+Earlier full-process and CP-B experiments use ignored P2/P3 test stubs. The actual P1/P2 run uses P2 files from `origin/p2-actuator` commit `c37cbfc` with local P3 test headers. The separate latest-main P1/P2/P3 run uses common sources, validation/policy/state and the security broker from main. Temporary test tokens, binaries, logs and CSVs remain ignored and uncommitted.
 
 ## P1 source map
 
@@ -14,10 +14,10 @@ The full QNX application used for independent experiments combines the real P1 s
 - `ringbuf.c/.h`: immutable 32-record ring, mutex/condition wakeup, overwrite count and readers.
 - `fusion.c`: record snapshot and risk calculation outside the ring lock, state-change publish, heartbeat and queued anomaly requests.
 - `uplink.c`: record consumption, freshness check, `h.seq = rec.seq`, bounded broker IPC/reconnect, reply handling, CP-B order attempt and CP-A workload.
-- `p1_uplink_adapter.c/.h`: private message construction, token injection and CRC implementation; replace or map after P3 confirms the exact production API.
+- `p1_uplink_adapter.c/.h`: private message construction, token injection and CRC implementation; its CRC result was checked against real P3 common code. The adapter remains until the approved token configuration is available and the group agrees on any direct common-library migration.
 - `p1_anomaly.c/.h`: bounded in-memory anomaly queue; fusion enqueues without broker IPC, and uplink sends pulses on its broker connection.
 - `p1_cpa_sync.c/.h`: private `cpa_start`/`cpa_locked` semaphore adapter.
-- `p1_log.c/.h`: bounded MPMC event queue, low-priority CSV writer and QNX user trace events; replace/map to P3 `tlog` after its API lands.
+- `p1_log.c/.h`: bounded MPMC event queue, low-priority CSV writer and QNX user trace events; retained alongside the now-available P3 `tlog` until the group approves a direct mapping.
 - `p1_runtime.c/.h`, `p1_options.c/.h`, `p1_cpb.c/.h`, `p1_fusion_metrics.h`: runtime lifecycle, priority/runmask reporting, fault options and CP-B instrumentation.
 - `tests/analyze_cpb.py`: independent flood-rise reference analysis for the saved CSVs.
 
@@ -55,27 +55,27 @@ void *watchdog_thread(void *app);
 void *cpa_test_thread(void *app);
 ```
 
-`fusion` calls `shared_state_publish` only on risk changes; `sampler`, `fusion` and `uplink` call `wd_kick` once per cycle. P2 must supply the actual shared alarm-state lock/condition, `PTHREAD_PRIO_NONE` baseline and `PTHREAD_PRIO_INHERIT` pi_only/resolution configuration, actuator and watchdog. For `--scenario=cpa_controlled`, P2's `cpa_test_thread` must drive the 500 ms trial, 60 ms hog and 2 ms delayed publish from FINAL Section 8.1. The private semaphore API is `p1_cpa_post_start()`, `p1_cpa_wait_locked()`, `p1_cpa_post_locked()`, `p1_cpa_sync_stop()`; P2 should call it or replace it with the agreed shared semaphore interface.
+`fusion` calls `shared_state_publish` only on risk changes; `sampler`, `fusion` and `uplink` call `wd_kick` once per cycle. P2 supplies the shared alarm-state lock/condition, mode-specific mutex protocol, actuator and watchdog. Its `cpa_test_thread` drives the 500 ms trial, 60 ms hog and 2 ms delayed publish from FINAL Section 8.1. The P1 private semaphore API is `p1_cpa_post_start()`, `p1_cpa_wait_locked()`, `p1_cpa_post_locked()`, `p1_cpa_sync_stop()`; actual P2 CP-A calls it. Actual P1/P2 and P1/P2/P3 QNX results are recorded below.
 
-## P3 interfaces and adapters to confirm
+## P3 components and remaining integration
 
-`common/flood_msg.h` must match FINAL Section 3.2 exactly: `flood_hdr_t` fields `type, version, kind, src_id, seq, token, ts_ns, len, crc`; the specified `sensor_rec_t` field order; `flood_sensor_msg_t { flood_hdr_t h; sensor_rec_t rec; }`; and `flood_reply_t { int32_t status; uint32_t seq_ack; }`. Required constants include `FLOOD_MSG_TYPE`, `FLOOD_VERSION`, `BROKER_NAME`, `MSG_SENSOR`, `SRC_SENSOR`, reject codes and `PULSE_ANOMALY`. The sender sets `h.seq = rec.seq` and a monotonic send-time `h.ts_ns`; `rec.sample_ts_ns` and `rec.seq` remain unchanged.
+Latest main (`17a2fc1`; P3 Phase 7 adds tests/docs only, with production broker code unchanged from `c04aade`) includes the frozen common contracts, CRC/`rt_util`/`tlog`, broker validation/policy/state, security processing, telemetry snapshots and registered QNX event subscriptions. P3 reports `make acceptance` and `make test-integration` passing on QNX, including security, snapshot, event, disconnect/recovery, timing and a separate actual-member probe. Its P3-owned subscriber received 2603 mm from the real P1 flash scenario; this is not P4 production. The latest combined P1/P2/P3 build also compiled the real P3 broker with actual P2 sources and exercised accepted P1 traffic, replay rejection, watchdog behavior and registered-event hint logging. Our combined integration used disposable local test-token values; approved production tokens remain external and were not used.
 
-Before integration, P3 needs to confirm:
+P1's private `p1_runtime` and `p1_log` remain compatible with the integration contract. No direct migration to common `rt_util`/`tlog` is required for this P1 contribution; any change should preserve current semantics and receive group agreement.
 
-1. Approved per-sensor token source and build configuration. `P1_SENSOR_TOKEN_VALUE=0x513143` was test-only and must not be used in a production build.
-2. `common/crc32.h/.c` function signature, CRC variant/initial/final XOR and exact byte span. The local `p1_uplink_adapter` currently uses reflected CRC-32/ISO-HDLC across the header bytes preceding `crc` plus the payload.
-3. `common/tlog.h/.c` function signatures and whether the P1 queue/writer should be replaced or mapped. Its current CSV has `ts_ns,module,thread,event,seq,value1,value2,note`, escaped notes, and a low-priority writer.
-4. `common/rt_util.h/.c` signature for `rt_print_self()`. `p1_thread_startup()` currently prints `THREAD_START` using `pthread_getschedparam`, checks FIFO priority and pins the thread to CPU 0; map this to the approved helper without losing the verified behavior.
-5. Broker reply/sequence semantics and anomaly pulse payload. The QNX fake broker accepted the FINAL test message and rejected an old sequence; it is not production broker validation.
+Exact remaining dependencies:
 
-The uplink uses a 100 ms `TimerTimeout` around `MsgSend`, closes a failed connection and retries `name_open` after about one second. A server created with `name_attach(NULL, ...)` receives `_NTO_CHF_UNBLOCK`; its loop must handle `_PULSE_CODE_UNBLOCK` and resolve the pending `rcvid` with `MsgError` or a reply. The fake broker does this. P3 should preserve this handling or use an equivalent bounded-reply design.
+1. **Approved credentials:** supply the four approved `FLOOD_TOKEN_*` values via agreed external build configuration and repeat production-token acceptance.
+2. **P1 sequence/restart:** broker anti-replay high-water survives client reconnect but resets with broker restart. P1 process restart resets sensor seq to 1. A latest-main QNX run showed 30 duplicate/old rejects when a second P1 process started while the broker retained the prior run's high-water mark. P3 Phase 7 separately verifies the still-running P1 reconnects across broker process generations; this does not resolve P1 process restart while the broker retains its high-water mark. Agree and verify a broker restart/coordination or persistent/epoch sequence policy.
+3. **P4 adoption:** P3's snapshot and registered-event ABI are now available, including `MSG_SUBSCRIBE`, a registered QNX `sigevent`, `PULSE_ANOMALY`, and bounded subscription cleanup. A P3-owned probe delivered the P1 flash notification, but P4 has not adopted the production client. P4 producer/bridge/harness/host analysis-display sources are still absent from main. P4 must adopt and test the native subscription lifecycle and snapshot/event consumption.
+4. **P2 branch assembly:** P2 production files remain on `origin/p2-actuator` and need the group's integration merge. The top-level production `all` target still needs P2 sources, P4 telemetry sources and approved tokens. P3 validator/policy and event modules are present.
+5. **P2 cleanup follow-up:** `watchdog.c:start_timer` may leave a timer allocated if `timer_create` succeeds but `timer_settime` fails. This P2-owned setup-error path was not injected in this work.
 
-Anomaly calls from fusion only enqueue into a fixed-size atomic queue. `MsgSendPulse` runs later on the uplink thread, outside fusion and alarm-state locks. This keeps broker outages from blocking the local alarm path.
+The existing `stall_sampler` scenario is sufficient for P4's heartbeat-fault trigger. No duplicate mechanism or external runtime hook was added; the exact trigger and expected events are in the P4 handoff below.
 
-## Production Makefile dependency list
+## Production Makefile and source list
 
-There is no top-level Makefile in this checkout; FINAL assigns it to P3. The P1 source list for `sensor_node` is:
+The top-level Makefile is present from the main merge. Its P1/P2 sensor target links the P1 files below, P2 `shared_state.c`, `actuator.c`, `watchdog.c` and `cpa_test.c`, and P3 `common/crc32.c`, `rt_util.c` and `tlog.c`:
 
 ```text
 sensor_node/main.c
@@ -88,13 +88,12 @@ sensor_node/p1_sensor_logic.c
 sensor_node/p1_cpb.c
 sensor_node/p1_anomaly.c
 sensor_node/p1_cpa_sync.c
-sensor_node/p1_uplink_adapter.c   # until mapped to approved common APIs
-sensor_node/p1_log.c              # until mapped to common/tlog
+sensor_node/p1_uplink_adapter.c
+sensor_node/p1_log.c
 sensor_node/uplink.c
 ```
 
-Link with P2's `shared_state.c`, `actuator.c`, `watchdog.c` and controlled `cpa_test_thread`, plus P3's `common/crc32.c`, `tlog.c`, `rt_util.c` as required by the final adapters. Do not include `tests/.build/mock_*` in the production Makefile. Include the QNX pthread library and define the approved sensor token from the build configuration.
-
+The production `all` target still needs P2 production sources, P4 telemetry files and the four approved token variables. P3 validation/policy/state and event sources are present on latest main. Do not substitute ignored mocks or local test tokens in a production build. `common-tests`, `broker-basic`, `test-security`, `test-telemetry`, `test-events`, `test-recovery`, `test-longrun` and `acceptance` are separate targets; the combined sensor/broker runs below are not a claim that every target was rerun.
 ## Rebuild the local mock-backed QNX executable
 
 These commands reuse the already installed SDK and existing target. They do not reinstall or recreate the VM. The ignored `mock_common` and `mock_p2` files must exist locally; they are intentionally not committed.
@@ -106,7 +105,7 @@ Set-Location $project
 . "$qnxWorkspace\scripts\setup_environment.ps1" -SdpPath 'D:\QNX\qnx800'
 
 $qnxArgs = @('-Vgcc_ntox86_64','-std=c11','-D_QNX_SOURCE',
-  '-DP1_SENSOR_TOKEN_VALUE=0x513143','-Wall','-Wextra','-Werror',
+  "-DP1_SENSOR_TOKEN_VALUE=$env:P1_TEST_TOKEN",'-Wall','-Wextra','-Werror',
   '-I','sensor_node','-I','sensor_node/tests/.build/mock_common',
   '-I','sensor_node/tests/.build/mock_p2')
 $qnxSources = @(
@@ -121,7 +120,7 @@ $qnxSources = @(
 qcc @qnxArgs @qnxSources -o sensor_node/tests/.build/sensor_node_test
 ```
 
-The test token is only for local fake-broker/lifecycle testing. Build production only after adding P3's real common headers and configuration and P2's real sources.
+Set `P1_TEST_TOKEN` locally to a disposable, nonzero test value before compiling; never use an approved production token for this mock-backed build. Production now has P3 common headers and security/event broker code, but still requires P2 sources, P4 sources and approved token configuration.
 
 ## Reproduce QNX checks and CP-B analysis
 
@@ -149,7 +148,52 @@ For actual thread and trace evidence, use `pidin -p sensor_node` while the app i
 
 ## P1-owned versus group acceptance
 
-P1-01 through P1-07 and P1-09 through P1-11 have P1-owned code and independent QNX tests as listed in `P1_TRACEABILITY.md`; P1-08 is implemented against the documented P2 calls. Production acceptance still requires real P2 shared-state/actuator/watchdog and real P3 common/logger/token/broker integration. P1's CP-A check is only an uplink hook check. The six-run CP-B comparison is independent preliminary evidence, not P4's final integrated group experiment.
+P1's lifecycle, sampler, fusion, queue, sensor logic and uplink adapter remain P1-owned. Actual P2 shared state, watchdog, actuator and controlled CP-A were tested from `origin/p2-actuator` commit `c37cbfc`; those P2 files were not changed or committed here. Real P3 common, validation/policy/state, security broker and event code were tested from `origin/main` commit `c04aade` production sources; latest main `17a2fc1` adds P3 tests/docs but no broker production-source changes. Historical local-header and Phase 2 broker results remain separate in `P1_TRACEABILITY.md`.
+
+Full group acceptance still needs approved production tokens, a P1 sequence/restart policy, P2 merged onto main, and P4 telemetry/event ABI adoption. The full production Makefile target is not yet buildable. The six-run CP-B comparison and P1's private CP-A uplink hook remain separate preliminary measurements.
+
+## Actual P1/P2 QNX integration with local P3 headers
+
+The isolated P1/P2 binary used P1 from this branch and actual actuator, watchdog, shared-state and controlled CP-A files from P2 commit `c37cbfc`; only `flood_cfg.h` and `flood_msg.h` came from ignored local test headers. The SDK and VM were reused. Results are in `sensor_node/tests/.build/evidence/p1p2/` and do not establish production broker acceptance.
+
+- Normal resolution startup/shutdown, 3 s: exit 0; all P1/P2 roles started at their expected FIFO priorities and runmask `0x1`; 30 samples/fusion records, 13 watchdog ticks, no overruns, `SHUTDOWN_OK`. Baseline and pi_only 2 s runs also exited 0.
+- Flood rise, resolution, 52 s: exit 0; transitions at seq 169/337/499; P2 outputs matched advisory/warning/critical; critical drove pump ON/red/closed; 0 deadline misses.
+- Stall sampler: exit 0; 90 samples and a 1,100.646 ms seq 20→21 gap; P2 detected sampler heartbeat loss, degraded and recovered; clean shutdown.
+- Manual acknowledgement: flash, resolution, 5 s, `ack` at 2 s; critical output and same-seq post-ack output with `value2=-1`; critical stayed active while level remained high.
+- P2 controlled CP-A: 3 s; six trials, no skips, six priority-22 hog start/end pairs. `OUTPUT.seq` is trial 1–6; `OUTPUT.value2` carries latency, not a SAMPLE sequence.
+- Actuator priority mismatch: configured 60 s, exit 1 in 0.290 s before watchdog creation; runtime error 71, started threads joined and `SHUTDOWN_OK`. The red run before the fix waited 12.476 s for its configured 12 s duration.
+- CP-A thread priority mismatch: configured 60 s, exit 1 in 0.528 s; no hog started, P1 semaphore waiters were released, created workers were joined, and `SHUTDOWN_OK`.
+
+P2 review note, not changed here: `watchdog.c:start_timer` can leak a timer if `timer_create` succeeds and `timer_settime` fails, because the caller marks `timer_ok` only after the helper returns success. That setup failure path was not injected; P2 must fix it before claiming cleanup for every watchdog initialization failure.
+
+## Actual P1/P2/P3 QNX integration (7 Dec 2026)
+
+The isolated latest-main workspace `sensor_node/tests/.build/p1p2p3_phase6/` combined P1 sources, actual P2 production sources from `origin/p2-actuator` commit `c37cbfc`, and P3 security/registered-event production code from `c04aade`. Latest main `17a2fc1` adds P3 test/docs only; the production sources used in this build are unchanged. All binaries and QNX CSV/broker evidence are ignored under `sensor_node/tests/.build/evidence/p1p2p3_phase6/`. The P1 and broker binaries used the same disposable local test tokens; approved production values were not available.
+
+- Normal resolution, 3 s, fresh broker: exit 0; 30 samples accepted 30/30, expected FIFO/runmask checks, 13 watchdog ticks and `SHUTDOWN_OK`; broker shut down with 30 replies and no rejects/errors.
+- Fail-fast actuator mismatch, configured duration 60 s: exit 1 in **0.04 s**. Test-only requested priority 31 while expecting 30. Logs show `THREAD_START_CHECK_FAIL role=actuator error=71`, `RUNTIME_FAIL errno=71`, no watchdog creation/no samples, and `SHUTDOWN_OK`.
+  Reproduce only in a test build with `-DP1_TEST_STARTUP_PRIORITY_MISMATCH` and `-DP1_TEST_PRIORITY_MISMATCH_ROLE="actuator"` (or role `"cpa_test"`), then run `./sensor_node_failfast --mode=resolution --duration=60 --seed=42 --scenario=normal --log=/tmp/p1_phase6_failfast`. Production builds omit both defines.
+- Exact `stall_sampler`, duration 10 s: exit 0 in 10.29 s, 90 samples and 1,100.617 ms gap from seq 20 to 21. P2 detected `WD_SAMPLER` loss, entered DEGRADED/yellow fail-safe and recovered to NORMAL/off after sampling resumed. Other threads continued; watchdog, actuator and broker shut down cleanly. Fresh broker accepted 90/90. The 1-vCPU VM recorded one actuator deadline miss and 505.557 ms degraded output latency.
+- Flood rise, duration 52 s: exit 0; 520 samples and P2 outputs matched advisory/warning/critical at seq 169/337/499. Critical drove pump ON/red/closed; latency values 29.358/23.800/29.584 µs, zero deadline misses. Broker accepted 520/520 and stopped with no errors.
+- Manual acknowledgement: flash/resolution/5 s with `ack` piped after 2 s; exit 0. Critical seq 12 drove pump ON/red/closed, and the post-ack OUTPUT had same seq with `value2=-1`; high level kept critical active. Fresh broker accepted 49 records and shut down cleanly.
+- P2 controlled CP-A: resolution/3 s, six trials, zero skips, actual priority-22 hog, clean shutdown. `OUTPUT.seq` is trial 1–6 and `OUTPUT.value2` is latency (3.496–8.455 µs); do not join these OUTPUT rows to ordinary SAMPLE rows. Fresh broker accepted all six uplink messages.
+- Restart/replay boundary: with one broker left running, a 3 s P1 run accepted seq 1–30; a second P1 process restarted seq at 1. The broker accepted 90 total, rejected 30 (one duplicate and 29 old/replay), and stopped without terminal errors. A fresh broker before the standalone stall run yielded 90/90 accepted.
+
+The earlier local-P3-header P1/P2 checks remain separate from the current-main broker results. P3 independently reports its `make acceptance` and `make test-integration` suites as passing. The latter includes a P3-owned notification probe; neither full suite was rerun as part of this combined P1/P2 exercise.
+
+## P4 stall_sampler handoff
+
+Use the existing scenario; no second stall mechanism or external runtime hook is needed. Reproduced on QNX latest-main P1/P2/P3 code with a fresh security broker and disposable test tokens:
+
+```sh
+./sensor_node --mode=resolution --duration=10 --seed=42 --scenario=stall_sampler --log=/tmp/stall_test
+```
+
+The command exited 0 in 10.29 s. For logical elapsed time `2.0 <= t < 3.0` seconds, `sampler.c` continues consuming timer pulses but skips both SAMPLE publication and `wd_kick(WD_SAMPLER)`. There were 90 SAMPLE rows overall, no samples published inside the stall, and seq 20→21 were **1,100.617 ms** apart. The P2 watchdog logged `HB_MISS sampler`, published DEGRADED and emitted yellow fail-safe output. Thirteen non-sample events show fusion, uplink, watchdog and actuator continued during the gap, with no fusion/uplink heartbeat miss.
+
+After sampling and heartbeat calls resumed, P2 logged heartbeat recovery; actuator returned to NORMAL/off and the application printed `SHUTDOWN_OK`. The real P3 broker accepted all 90 messages, rejected none and stopped with result 0. On the 1-vCPU VM, degraded output latency was 505.557 ms and one actuator deadline miss was recorded. Normal sample spacing outside the stall was about 100 ms.
+
+For P4, inspect `/tmp/stall_test/sensor.csv`: verify the missing SAMPLE interval between seq 20 and 21, sampler `HB_MISS`, DEGRADED/recovery STATE rows, yellow then NORMAL OUTPUT, and resumed ~100 ms samples. The code path confirms `WD_SAMPLER` kicks are skipped and resume; heartbeat kicks are not individually logged. This CLI scenario is the trigger and there is no external hook to add.
 
 ## Malaysian Chinese walkthrough
 
@@ -163,4 +207,4 @@ Fusion 將 anomaly 放入固定容量的 atomic queue；uplink thread 才呼叫 
 
 ### P2/P3 整合界線
 
-目前 full-process 測試的 actuator、watchdog、shared state 和 message contract 都是 local test stub。真正整合時，P2 要接上 `shared_state_*`、`wd_*` 和 controlled CP-A test thread；P3 要確認 message/token/CRC、`tlog`、`rt_print_self` 與 broker 的 unblock-pulse handling。不能把這些 mock-backed 結果寫成完整 group integration PASS。
+目前 mock-backed full-process 結果仍獨立保留。Actual P1/P2/P3 的 QNX 驗證已涵蓋 latest-main security/event broker、watchdog、actuator 和 CP-A handshake（使用 disposable local test tokens）；approved production tokens、P1 restart/replay policy、P2 branch merge 和 P4 telemetry/event ABI adoption 仍待完成。因此目前不是完整 group/security acceptance。
