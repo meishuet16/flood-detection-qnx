@@ -2,7 +2,13 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 static void checked(int e) {if(e) abort();}
+static _Thread_local uint64_t wait_ns;
+static uint64_t monotonic(void) {struct timespec t;checked(clock_gettime(CLOCK_MONOTONIC,&t));return (uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec;}
+static void state_lock(broker_state_t *state) {uint64_t before=monotonic();checked(pthread_mutex_lock(&state->mutex));wait_ns+=monotonic()-before;}
+void broker_lock_timing_reset(void) {wait_ns=0;}
+uint64_t broker_lock_timing_ns(void) {return wait_ns;}
 int broker_source_index(uint16_t source) {
  switch(source) {case SRC_SENSOR:return 0;case SRC_ACTUATOR:return 1;
  case SRC_TELEMETRY:return 2;case SRC_HARNESS:return 3;default:return -1;}
@@ -21,17 +27,17 @@ static void rejected(broker_state_view_t *v,int status) {
 }
 int broker_state_read(broker_state_t *state,broker_state_view_t *out) {
  if(!state || !out) return EINVAL;
- checked(pthread_mutex_lock(&state->mutex));*out=state->view;checked(pthread_mutex_unlock(&state->mutex));return 0;
+ state_lock(state);*out=state->view;checked(pthread_mutex_unlock(&state->mutex));return 0;
 }
 int broker_state_reject(broker_state_t *state,int status) {
- checked(pthread_mutex_lock(&state->mutex));rejected(&state->view,status);checked(pthread_mutex_unlock(&state->mutex));return status;
+ state_lock(state);rejected(&state->view,status);checked(pthread_mutex_unlock(&state->mutex));return status;
 }
 int broker_state_apply_snapshot(broker_state_t *state,const flood_hdr_t *h,
  const sensor_rec_t *record,broker_remaining_check_t check,void *context,
  broker_state_view_t *snapshot) {
  int slot=broker_source_index(h->src_id);
  if(slot<0) return broker_state_reject(state,E_TOKEN);
- checked(pthread_mutex_lock(&state->mutex));
+ state_lock(state);
  broker_state_view_t *v=&state->view;int status=0;
  if(h->seq<=v->high_seq[slot]) {
   status=E_REPLAY;

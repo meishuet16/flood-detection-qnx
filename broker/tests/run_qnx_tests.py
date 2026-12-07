@@ -1,6 +1,7 @@
 """Deploy common/P1 independent tests and preserve actual QNX evidence.
 Uses existing SSH keys/known_hosts. No private keys, tokens or SDKs are copied.
 """
+from evidence import preserve
 import csv
 import os
 from pathlib import Path
@@ -24,6 +25,7 @@ def run(args, log):
         raise RuntimeError(f"Command failed with exit {result.returncode}")
 
 def main():
+    preserve(EVIDENCE)
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     with (EVIDENCE / "make-test.txt").open("w", encoding="utf-8") as log:
         run(SSH + [f"mkdir -p {REMOTE}; uname -a; pidin info"], log)

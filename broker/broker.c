@@ -60,6 +60,22 @@ static void audit(const char *event,uint32_t seq,int64_t a,int64_t b,const char 
  int e=tlog_emit("server",event,seq,a,b,note);
  if(e) atomic_fetch_add(&log_drops,1);
 }
+static _Thread_local uint64_t timing_cpu,timing_elapsed;
+static _Thread_local uint32_t timing_seq;
+static _Thread_local unsigned timing_kind,timing_source;
+static _Thread_local int timing_priority,timing_active;
+static uint64_t cpu_now(void) {
+ struct timespec t;if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&t)==-1){atomic_store(&worker_error,errno);return 0;}
+ return (uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec;
+}
+static void timing_end(void) {
+ if(!timing_active)return;
+ uint64_t cpu=cpu_now(),elapsed=0;
+ if(rt_now_ns(&elapsed)){atomic_store(&worker_error,EIO);return;}
+ char note[160];int n=snprintf(note,sizeof(note),"lock_ns=%llu priority=%d kind=%u src=%u",(unsigned long long)broker_lock_timing_ns(),timing_priority,timing_kind,timing_source);
+ if(n<0 || (size_t)n>=sizeof(note)){atomic_store(&worker_error,EIO);return;}
+ audit("TIMING",timing_seq,(int64_t)(cpu-timing_cpu),(int64_t)(elapsed-timing_elapsed),note);timing_active=0;
+}
 /* A request is owned by the receiving worker until this single terminal call.
  * Failed terminal operations are recorded, never retried with a second reply. */
 static void finish(rcvid_t rcvid,int error,const void *reply,size_t length) {
@@ -68,7 +84,7 @@ static void finish(rcvid_t rcvid,int error,const void *reply,size_t length) {
   int e=errno;
   if(e==ESRCH || e==EBADF) {atomic_fetch_add(&abandoned,1);audit("CLIENT_GONE",0,e,0,"owner releases stale request");}
   else {atomic_fetch_add(&terminal_failures,1);audit("REPLY_FAIL",0,e,0,"MsgInfo failed");}
-  atomic_fetch_sub(&active_requests,1);return;
+  timing_end();atomic_fetch_sub(&active_requests,1);return;
  }
  if(pending.flags&_NTO_MI_UNBLOCK_REQ) {error=ETIMEDOUT;atomic_fetch_add(&cancelled,1);audit("REQUEST_CANCEL",0,rcvid,error,"owner observes kernel unblock flag");}
  int rc=error ? MsgError(rcvid,error):MsgReply(rcvid,0,reply,length);
@@ -78,7 +94,7 @@ static void finish(rcvid_t rcvid,int error,const void *reply,size_t length) {
   else {atomic_fetch_add(&terminal_failures,1);audit("REPLY_FAIL",0,e,0,"terminal call failed");}
  } else if(error) atomic_fetch_add(&transport_errors,1);
  else atomic_fetch_add(&replies,1);
- atomic_fetch_sub(&active_requests,1);
+ timing_end();atomic_fetch_sub(&active_requests,1);
 }
 static void *server(void *arg) {
  worker_args_t *w=arg;
@@ -107,6 +123,8 @@ static void *server(void *arg) {
    } else audit("PULSE",0,buffer.pulse.code,buffer.pulse.value.sival_int,"no application action");
    continue;
   }
+  timing_cpu=cpu_now();if(rt_now_ns(&timing_elapsed)){atomic_store(&worker_error,EIO);break;}
+  broker_lock_timing_reset();timing_seq=0;timing_source=0;timing_kind=0;timing_priority=0;timing_active=1;
   unsigned active=atomic_fetch_add(&active_requests,1)+1;
   unsigned high=atomic_load(&max_active);
   while(active>high && !atomic_compare_exchange_weak(&max_active,&high,active)) {}
@@ -117,6 +135,7 @@ static void *server(void *arg) {
   int peer_error=ConnectClientInfo(info.scoid,&peer,0)==-1 ? errno:0;
   flood_hdr_t audit_header={0};
   if(info.msglen>=(ssize_t)sizeof(audit_header)) memcpy(&audit_header,&buffer,sizeof(audit_header));
+  timing_seq=audit_header.seq;timing_kind=audit_header.kind;timing_source=audit_header.src_id;timing_priority=received_priority;
   char detail[160];
   int formatted=snprintf(detail,sizeof(detail),"worker=%d rcvid=%lld policy=%d priority=%d src=%u pid=%ld uid=%lu peer_error=%d",w->id,(long long)rcvid,received_policy,received_priority,audit_header.src_id,peer_error ? -1L:(long)peer.pid,peer_error ? 0UL:(unsigned long)peer.cred.euid,peer_error);
   if(formatted<0 || (size_t)formatted>=sizeof(detail) || scheduling_error) {finish(rcvid,EIO,NULL,0);atomic_store(&worker_error,EIO);continue;}
@@ -141,8 +160,9 @@ static void *server(void *arg) {
   uint64_t decision_time;
   if(rt_now_ns(&decision_time)) {finish(rcvid,EIO,NULL,0);continue;}
   flood_hdr_t header;broker_state_view_t view;
-  struct sigevent event;memcpy(&event,buffer.bytes+sizeof(flood_hdr_t),sizeof(event));
-  broker_event_context_t event_context={info.scoid,rcvid,decision_time,&event};
+  /* Pass an address only. The hook copies event bytes after all ordered
+   * structure/token/replay/freshness/policy checks have succeeded. */
+  broker_event_context_t event_context={info.scoid,rcvid,decision_time,(const struct sigevent *)(const void *)(buffer.bytes+sizeof(flood_hdr_t))};
   int status=broker_security_dispatch(&application_state,&source_tokens,&buffer,sizeof(buffer),info.msglen,info.srcmsglen,decision_time,(size_t)info.dstmsglen,&header,&view,broker_events_accept,&event_context);
   int n=snprintf(detail,sizeof(detail),"src=%u code=%d reason=%s pid=%ld uid=%lu peer_error=%d",header.src_id,status,broker_reject_reason(status),peer_error ? -1L:(long)peer.pid,peer_error ? 0UL:(unsigned long)peer.cred.euid,peer_error);
   if(n<0 || (size_t)n>=sizeof(detail)) {atomic_store(&worker_error,EIO);}

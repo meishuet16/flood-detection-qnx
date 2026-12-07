@@ -1,4 +1,5 @@
 """Local group's QNX SIL only: sensor-path security, no P4 wire ABI."""
+from evidence import preserve
 import csv
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ TARGET=os.environ.get("QNX_TEST_TARGET","root@192.168.56.101")
 SSH=["ssh","-o","BatchMode=yes","-o","ConnectTimeout=10","-c","aes256-ctr","-m","hmac-sha2-256",TARGET]
 SCP=["scp","-q","-o","BatchMode=yes","-c","aes256-ctr","-o","MACs=hmac-sha2-256"]
 def run(args,name):
+ preserve(EVIDENCE)
  r=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=40)
  out=r.stdout+r.stderr
  (EVIDENCE/name).write_text(out+f"\nEXIT={r.returncode}\n",encoding="utf-8")
@@ -20,7 +22,7 @@ def run(args,name):
 def main():
  EVIDENCE.mkdir(parents=True,exist_ok=True)
  run(SSH+["mkdir -p /tmp/p3-security"],"prepare-security.txt")
- for name in ("ipc_security_broker","security_client","test_validate","test_state","test_content","test_policy"):
+ for name in ("test_client","ipc_security_broker","security_client","test_validate","test_state","test_content","test_policy"):
   run(SCP+[str(ROOT/"build/common-v1"/name),f"{TARGET}:/tmp/p3-security/{name}"],name+"-transfer.txt")
  script="""
 set -e
@@ -34,7 +36,7 @@ export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432 FLOOD_TOKEN_TEL
 /tmp/p3-security/ipc_security_broker --duration=4 --log=/tmp/p3-security-log >/tmp/p3-security.out 2>&1 & p=$!
 trap 'kill -TERM $p 2>/dev/null || true' EXIT
 sleep 1
-/tmp/p3-security/security_client
+/tmp/p3-security/test_client security
 wait $p
 trap - EXIT
 cat /tmp/p3-security.out
@@ -62,7 +64,7 @@ export FLOOD_TOKEN_SENSOR=0x735431
 /tmp/p3-security/ipc_security_broker --duration=4 --log=/tmp/p3-concurrent-log >/tmp/p3-concurrent.out 2>&1 & p=$!
 trap 'kill -TERM $p 2>/dev/null || true' EXIT
 sleep 1
-/tmp/p3-security/security_client concurrent
+/tmp/p3-security/test_client concurrent
 wait $p
 trap - EXIT
 cat /tmp/p3-concurrent.out

@@ -27,4 +27,6 @@ int broker_state_apply(broker_state_t *state,const flood_hdr_t *h,
 int broker_state_apply_snapshot(broker_state_t *state,const flood_hdr_t *h,
  const sensor_rec_t *record,broker_remaining_check_t check,void *context,
  broker_state_view_t *snapshot);
+void broker_lock_timing_reset(void);
+uint64_t broker_lock_timing_ns(void);
 #endif

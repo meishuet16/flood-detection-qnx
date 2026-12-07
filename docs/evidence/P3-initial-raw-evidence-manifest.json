@@ -1,0 +1,10 @@
+{
+  "application.kev": {
+    "bytes": 1951324,
+    "sha256": "7b33582cb568b2e25f20c828a812d7e325ca1da7c0e6be994b4eb911882fa3a8"
+  },
+  "longrun-broker.csv": {
+    "bytes": 212484,
+    "sha256": "92051bd6d7f688c4d0c59a6f227890abc978c4107e391050c64cf060d6cb2164"
+  }
+}

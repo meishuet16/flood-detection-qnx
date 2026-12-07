@@ -1,6 +1,7 @@
 #include "test_protocol.h"
 #include "rt_util.h"
 #include <assert.h>
+#include "../test_assert.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>

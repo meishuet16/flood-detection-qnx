@@ -20,7 +20,7 @@ static pthread_cond_t changed=PTHREAD_COND_INITIALIZER;
 static pthread_t thread;static int stopping;static unsigned hint_next;static uint64_t generation;static uint8_t last_risk;
 static void checked(int e) {if(e)abort();}
 static void *deliver(void *unused) {
- (void)unused;int e=rt_set_sched(SCHED_FIFO,10);if(e)return (void *)(intptr_t)e;
+ (void)unused;int e=rt_set_sched(SCHED_FIFO,10);if(!e)e=rt_print_self("broker-event-delivery",SCHED_FIFO,10);if(e)return (void *)(intptr_t)e;
  checked(pthread_mutex_lock(&mutex));
  for(;;) {
   int slot=-1;for(int i=0;i<SUBSCRIPTIONS;++i)if(subs[i].used && !subs[i].closing && subs[i].pending){slot=i;break;}
@@ -43,7 +43,9 @@ int broker_events_init(void) {
  if(!error)error=pthread_mutex_init(&mutex,&attr);
  int clean=pthread_mutexattr_destroy(&attr);if(error || clean)return error ? error:clean;
  memset(subs,0,sizeof(subs));memset(hints,0,sizeof(hints));stopping=0;last_risk=0;
- return pthread_create(&thread,NULL,deliver,NULL);
+ error=pthread_create(&thread,NULL,deliver,NULL);
+ if(error) {int destroy=pthread_mutex_destroy(&mutex);return destroy ? destroy:error;}
+ return 0;
 }
 int broker_events_shutdown(void) {
  checked(pthread_mutex_lock(&mutex));stopping=1;checked(pthread_cond_broadcast(&changed));checked(pthread_mutex_unlock(&mutex));
@@ -65,7 +67,7 @@ int broker_events_accept(const flood_hdr_t *h,const sensor_rec_t *r,void *contex
   if(slot<0 || subs[slot].closing){checked(pthread_mutex_unlock(&mutex));return ENOSPC;}
   /* Opaque registered handle: let the kernel enforce identity and rights. */
   subscription_t *s=&subs[slot];s->used=1;s->scoid=c->scoid;s->rcvid=c->rcvid;
-  s->event=*c->event;s->generation=++generation;s->pending=0;
+  memcpy(&s->event,c->event,sizeof(s->event));s->generation=++generation;s->pending=0;
  } else if(h->kind==MSG_SENSOR && r) {
   int notify=r->risk>last_risk;last_risk=r->risk;
   for(int i=0;i<HINTS;++i)if(hints[i].used && hints[i].scoid==c->scoid){

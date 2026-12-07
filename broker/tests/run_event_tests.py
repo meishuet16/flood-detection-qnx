@@ -4,14 +4,14 @@ import run_telemetry_tests as runner
 runner.E=ROOT/'build/p3-verification/phase5'
 if __name__=='__main__':
  run(SSH+['mkdir -p /tmp/p3-events'],'events-prepare.txt')
- for n in ('ipc_security_broker','event_test_client'):run(SCP+[str(ROOT/'build/common-v1'/n),SSH[-1]+':/tmp/p3-events/'+n],n+'-transfer.txt')
+ for n in ('test_client','ipc_security_broker','event_test_client'):run(SCP+[str(ROOT/'build/common-v1'/n),SSH[-1]+':/tmp/p3-events/'+n],n+'-transfer.txt')
  out=run(SSH+["""set -e
 chmod 700 /tmp/p3-events/*
 export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_TELEMETRY=0x735433
 /tmp/p3-events/ipc_security_broker --duration=4 --log=/tmp/p3-events-log >/tmp/p3-events.out 2>&1 & p=$!
 trap 'kill -TERM $p 2>/dev/null || true' EXIT
 sleep 1
-/tmp/p3-events/event_test_client
+/tmp/p3-events/test_client subscription
 wait $p
 trap - EXIT
 cat /tmp/p3-events.out
