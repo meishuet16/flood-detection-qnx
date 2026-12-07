@@ -32,7 +32,7 @@ typedef struct {
     int32_t  level_mm;    /* water level, millimetres */
     int32_t  rain_um_h;   /* rainfall, micrometres/hour (integer, avoids floating point) */
     int32_t  flow_mlps;   /* flow */
-    int16_t  temp_dc;     /* 0.1 °C */
+    int16_t  temp_dc;     /* 0.1 Â°C */
     uint16_t hum_dpct;    /* 0.1 % */
     uint16_t quality;     /* bit0 stale, bit1 out-of-range, bit2 injected-noise, bit3 missing */
     uint8_t  risk;        /* 0 NORMAL 1 ADVISORY 2 WARNING 3 CRITICAL 4 DEGRADED */
@@ -42,6 +42,25 @@ typedef struct {
 typedef struct { flood_hdr_t h; sensor_rec_t rec; } flood_sensor_msg_t;
 
 typedef struct { int32_t status; uint32_t seq_ack; } flood_reply_t;  /* status: 0 OK, <0 reject code */
+
+/* P3-approved extension v1; P4 adoption remains pending. Ordinary ACK is 8 bytes. */
+typedef struct {
+ flood_reply_t reply;
+ uint16_t snapshot_version,reserved0;
+ uint32_t snapshot_bytes;
+ uint64_t snapshot_ts_ns;
+ uint32_t has_sensor,reserved1;
+ sensor_rec_t latest_sensor;
+ uint32_t high_seq[4]; /* SENSOR, ACTUATOR, TELEMETRY, HARNESS */
+ uint64_t accepted,rejected,rejected_by_code[8],duplicates,out_of_order;
+} flood_telemetry_reply_t;
+_Static_assert(sizeof(flood_telemetry_reply_t)==176,"snapshot ABI size");
+_Static_assert(offsetof(flood_telemetry_reply_t,snapshot_ts_ns)==16,"snapshot clock offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,latest_sensor)==32,"snapshot sensor offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,high_seq)==64,"snapshot source offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,accepted)==80,"snapshot counters offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,rejected_by_code)==96,"snapshot rejects offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,duplicates)==160,"snapshot duplicate offset");
 
 enum { E_VERSION=-1, E_LEN=-2, E_CRC=-3, E_TOKEN=-4,
        E_REPLAY=-5, E_STALE=-6, E_RANGE=-7, E_POLICY=-8 };

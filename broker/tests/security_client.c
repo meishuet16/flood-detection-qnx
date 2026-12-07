@@ -91,8 +91,8 @@ int main(int argc,char **argv) {
  m=sensor(100,9000);expect("reconnect_does_not_reset_replay",&m,sizeof(m),E_REPLAY);
  m=sensor(102,2102);expect("new_record_after_reconnect",&m,sizeof(m),0);
  m=sensor(1,0);m.h.kind=MSG_TELEMETRY_REQ;m.h.src_id=SRC_TELEMETRY;m.h.token=fixture_tokens[2];m.h.len=0;seal(&m);
- expect("telemetry_ABI_pending",&m.h,sizeof(m.h),ENOTSUP);
- expect("unsupported_not_accepted",&m.h,sizeof(m.h),ENOTSUP);
+ expect("telemetry_short_reply",&m.h,sizeof(m.h),EMSGSIZE);
+ expect("short_reply_not_accepted",&m.h,sizeof(m.h),EMSGSIZE);
  if(name_close(connection)==-1) failed=1;
  printf("EXPECTED_STATE accepted=%u rejected=%u duplicate=2 old=2 latest_seq=102 latest_level=2102\n",accepted,rejected);
  return failed ? 1:0;
