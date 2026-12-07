@@ -307,6 +307,41 @@ done
     sensor_csv = E / f"{tag}-sensor.csv"
     with sensor_csv.open(newline="", encoding="utf-8") as stream:
         sensor_rows = list(csv.DictReader(stream))
+    flood_rise_metrics = None
+    if scenario == "flood_rise":
+        broker_csv = E / f"{tag}-broker.csv"
+        with broker_csv.open(newline="", encoding="utf-8") as stream:
+            broker_rows = list(csv.DictReader(stream))
+        sample_sequences = {
+            int(row["seq"]) for row in sensor_rows if row["event"] == "SAMPLE"
+        }
+        uplink_ack_sequences = {
+            int(row["seq"]) for row in sensor_rows
+            if row["event"] == "MSG_OK" and row["thread"] == "uplink"
+            and int(row["value1"]) == 0
+        }
+        broker_ack_sequences = {
+            int(row["seq"]) for row in broker_rows
+            if row["event"] == "MSG_OK" and int(row["value2"]) == 0
+            and "src=1 " in row["note"]
+        }
+        required_prefix = set(range(1, 521))
+        missing_prefix = sorted(required_prefix - broker_ack_sequences)
+        flood_rise_metrics = {
+            "scenario_duration_seconds": duration,
+            "sample_count": len(sample_sequences),
+            "uplink_ack_count": len(uplink_ack_sequences),
+            "broker_sensor_ack_count": len(broker_ack_sequences),
+            "required_sequence_prefix": "1..520",
+            "missing_required_sequences": missing_prefix,
+            "status": "PASS" if not missing_prefix else "FAIL",
+        }
+        (E / "flood-rise-prefix-acceptance.json").write_text(
+            json.dumps(flood_rise_metrics, indent=2), encoding="utf-8")
+        if missing_prefix:
+            raise AssertionError(
+                f"flood-rise did not deliver every required sequence 1..520: "
+                f"{missing_prefix[:10]}")
     if manual_ack and not any(
             row["event"] == "OUTPUT" and row["thread"] == "actuator" and
             int(row["value2"]) == -1 for row in sensor_rows):
@@ -314,7 +349,7 @@ done
     if scenario == "cpa_controlled" and not any(
             row["event"] == "CPA_TRIGGER" for row in sensor_rows):
         raise AssertionError("actual P2 CP-A controlled handshake did not trigger")
-    return output
+    return flood_rise_metrics
 
 
 def run_p1_broker_restart_reconnect():
@@ -535,14 +570,19 @@ done
         ("manual-ack", "resolution", "flash", 5, 10, False, True),
         ("cpa-controlled", "resolution", "cpa_controlled", 3, 8, False),
         ("baseline", "baseline", "normal", 3, 8, False),
-        ("flood-rise", "resolution", "flood_rise", 52, 60, False),
+        # The 52nd sample lands on the 52 s shutdown boundary. Leave one
+        # sampling period of drain time so required sequences reach the broker.
+        ("flood-rise", "resolution", "flood_rise", 53, 60, False),
         ("stall-sampler", "resolution", "stall_sampler", 10, 18, False),
     ]
+    flood_rise_metrics = None
     for values in scenarios:
         case, mode, scenario, duration, broker_duration, subscriber = values[:6]
         manual_ack = values[6] if len(values) == 7 else False
-        qnx_case(stage, case, mode, scenario, duration, broker_duration,
-                 subscriber, manual_ack)
+        scenario_result = qnx_case(stage, case, mode, scenario, duration,
+                                   broker_duration, subscriber, manual_ack)
+        if case == "flood-rise":
+            flood_rise_metrics = scenario_result
 
     reconnect_metrics = run_p1_broker_restart_reconnect()
     replay_metrics = run_p1_replay_and_coordinated_restart()
@@ -559,6 +599,7 @@ done
         "p2_commit": p2,
         "p4_commit": git("rev-parse", p4_ref) if p4_ref else None,
         "scenarios": [item[0] for item in scenarios],
+        "flood_rise_prefix": flood_rise_metrics,
         "broker_restart_reconnect": reconnect_metrics,
         "replay_and_coordinated_restart": replay_metrics,
         "stall_metrics": stall_metrics,
