@@ -43,6 +43,7 @@ is only the extra stress test. Expect 120 trials per 60 s run.
 | actuator | `OUTPUT` | cause seq | risk | **latency_ns** (−1 = no new cause, e.g. ack) |
 | actuator | `EXEC` | cause seq | exec_ns (wake → output) | siren 0/1/2 |
 | actuator | `DEADLINE_MISS` | cause seq | latency_ns | 20000000 |
+| actuator | `DEGRADED_OUT` | last good seq | data age ns (≥ 500 ms by definition) | 500000000 |
 | actuator | `WCET` (at exit) | 0 | exec max ns | exec mean ns |
 | watchdog | `HB_MISS` | 0 | thread id (0 sampler, 1 fusion, 2 uplink) | missed periods |
 | watchdog | `STATE` | 0 | 4 (DEGRADED) | 1 on / 0 off |
@@ -50,6 +51,13 @@ is only the extra stress test. Expect 120 trials per 60 s run.
 | cpa_test | `TRIAL` | trial no | mode | 0 |
 | cpa_test | `CPA_TRIGGER` | trial no | test risk | ns spent in publish |
 | cpa_hog | `HOG_START` / `HOG_END` | trial no | 22 | busy ns |
+
+DEGRADED is entered because data has been missing for > 500 ms, so its cause
+record is the last good sample. Its age is logged as `DEGRADED_OUT` and is
+**not** counted as a 20 ms `DEADLINE_MISS` (that was the 505 ms "miss" in
+P3's stall run). Measure the fail-safe reaction as watchdog `HB_MISS` →
+next actuator `OUTPUT` (≈ 0.3 ms on QNX). Exclude `DEGRADED_OUT` from the
+latency statistics.
 
 In CP-A runs the actuator `OUTPUT.seq` is the **trial number** (latency
 start = trigger time), so analyse CP-A latency from `OUTPUT.value2` directly;
@@ -61,18 +69,18 @@ Stderr summary lines: `ACTUATOR_SUMMARY`, `ACTUATOR_EXEC_HIST_0.1ms`,
 
 ### Fault scenarios that touch P2
 
-- `stall_sampler`: the watchdog needs the sampler's `wd_kick` to stop for
-  ≥ 500 ms (2 periods). Proven in isolation by `tests/test_watchdog_qnx.c`;
-  inside `sensor_node` it needs a hook in P1's sampler (e.g. a stdin command
-  or option) — agree it with P1.
+- `stall_sampler`: use P1's `--scenario=stall_sampler`; verified with P2's
+  watchdog (`HB_MISS sampler`, YELLOW, recovered).
 - Broker killed → CRITICAL must still fire: already seen with no broker
   running (`flash` scenario, CRITICAL 0.036 ms).
 - Optional CP-C: `cpc_deadlock_qnx --mode=baseline|resolution --duration=5`.
 
+## Already done by teammates
+
+- P3: P2 sources are in the top-level Makefile; `common/` is on main.
+- P1: fail-fast on a bad thread priority (`d9ba71f`); `--scenario=stall_sampler`
+  works with P2's watchdog. Timer leak in `watchdog.c` they spotted is fixed.
+
 ## For P1
 
-- P2-09 says a bad priority must stop the program. `p1_thread_startup()`
-  detects it (proven by `tests/test_selftest_qnx.c`), but `main.c` keeps
-  running until `--duration` ends. Suggest breaking the main loop when
-  `p1_runtime_error() != 0`.
-- `stall_sampler` hook for the watchdog fault scenario (see above).
+- Nothing open for P2.
