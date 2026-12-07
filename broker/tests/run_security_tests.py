@@ -1,4 +1,5 @@
 """Local group's QNX SIL only: sensor-path security, no P4 wire ABI."""
+from evidence import preserve
 import csv
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ TARGET=os.environ.get("QNX_TEST_TARGET","root@192.168.56.101")
 SSH=["ssh","-o","BatchMode=yes","-o","ConnectTimeout=10","-c","aes256-ctr","-m","hmac-sha2-256",TARGET]
 SCP=["scp","-q","-o","BatchMode=yes","-c","aes256-ctr","-o","MACs=hmac-sha2-256"]
 def run(args,name):
+ preserve(EVIDENCE)
  r=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=40)
  out=r.stdout+r.stderr
  (EVIDENCE/name).write_text(out+f"\nEXIT={r.returncode}\n",encoding="utf-8")

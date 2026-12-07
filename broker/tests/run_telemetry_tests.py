@@ -1,9 +1,11 @@
 """P3-owned native snapshot tests; no P4 production client substitution."""
 from run_security_tests import SSH,SCP,ROOT
 from pathlib import Path
+from evidence import preserve
 import subprocess,re
 E=ROOT/'build/p3-verification/phase4'
 def run(args,name):
+ preserve(E)
  r=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=40)
  out=r.stdout+r.stderr;E.mkdir(parents=True,exist_ok=True);(E/name).write_text(out+f'\nEXIT={r.returncode}\n',encoding='utf-8');print(out,end='',flush=True)
  if r.returncode:raise RuntimeError(name)

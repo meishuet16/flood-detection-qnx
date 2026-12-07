@@ -153,3 +153,10 @@ $(OUT)/test_client: broker/test_client.c | $(OUT)
 # Actual QNX P3 acceptance is part of make test, not a host-only mock.
 test: test-security test-telemetry test-events test-recovery test-broker
 test-security test-telemetry test-events test-recovery: p3-test-client
+
+.PHONY: test-longrun acceptance
+test-longrun: broker-basic $(OUT)/longrun_test_client
+	$(PYTHON) broker/tests/run_longrun_tests.py
+$(OUT)/longrun_test_client: broker/tests/longrun_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/longrun_client.c common/crc32.c common/rt_util.c -o $@
+acceptance: test test-longrun
