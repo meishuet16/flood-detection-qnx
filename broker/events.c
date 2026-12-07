@@ -79,7 +79,10 @@ int broker_events_accept(const flood_hdr_t *h,const sensor_rec_t *r,void *contex
 }
 int broker_events_disconnect(int scoid) {
  checked(pthread_mutex_lock(&mutex));int slot=-1;
- for(int i=0;i<SUBSCRIPTIONS;++i)if(subs[i].used && subs[i].scoid==scoid){slot=i;subs[i].closing=1;break;}
+ for(int i=0;i<SUBSCRIPTIONS;++i)if((subs[i].used || subs[i].closing) && subs[i].scoid==scoid){
+  if(subs[i].closing){checked(pthread_mutex_unlock(&mutex));return EALREADY;}
+  slot=i;subs[i].closing=1;break;
+ }
  for(int i=0;i<HINTS;++i)if(hints[i].used && hints[i].scoid==scoid)hints[i].used=0;
  while(slot>=0 && subs[slot].inflight)checked(pthread_cond_wait(&changed,&mutex));
  checked(pthread_mutex_unlock(&mutex));

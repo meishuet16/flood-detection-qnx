@@ -134,7 +134,8 @@ $(OUT)/telemetry_test_client: broker/tests/telemetry_client.c common/crc32.c com
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/telemetry_client.c common/crc32.c common/rt_util.c -o $@
 
 .PHONY: test-events
-test-events: broker-basic $(OUT)/event_test_client
+test-events: broker-basic broker-client $(OUT)/event_test_client
 	$(PYTHON) broker/tests/run_event_tests.py
+	$(PYTHON) broker/tests/run_disconnect_tests.py
 $(OUT)/event_test_client: broker/tests/event_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/event_client.c common/crc32.c common/rt_util.c -o $@
