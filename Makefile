@@ -1,0 +1,86 @@
+# QNX SDP 8.0 x86_64; initialize qnxsdp-env before invoking make.
+.DEFAULT_GOAL := all
+ifeq ($(OS),Windows_NT)
+SHELL := cmd.exe
+.SHELLFLAGS := /d /c
+endif
+QCC ?= qcc
+PYTHON ?= python
+OUT := build/common-v1
+CPPFLAGS += -D_QNX_SOURCE -Icommon -Isensor_node
+CFLAGS += -Vgcc_ntox86_64 -std=c11 -Wall -Wextra -Werror
+HEADERS := $(wildcard common/*.h)
+COMMON := common/crc32.c common/rt_util.c common/tlog.c
+SENSOR := sensor_node/main.c sensor_node/p1_options.c sensor_node/p1_runtime.c sensor_node/sampler.c sensor_node/ringbuf.c sensor_node/fusion.c sensor_node/p1_sensor_logic.c sensor_node/p1_cpb.c sensor_node/p1_anomaly.c sensor_node/p1_cpa_sync.c sensor_node/p1_uplink_adapter.c sensor_node/p1_log.c sensor_node/uplink.c sensor_node/shared_state.c sensor_node/actuator.c sensor_node/watchdog.c sensor_node/cpa_test.c
+BROKER := broker/broker.c broker/validate.c broker/policy.c
+TELEMETRY := telemetry/telemetry.c telemetry/bridge.c telemetry/harness.c
+REQUIRED := $(SENSOR) $(BROKER) $(TELEMETRY) sensor_node/shared_state.h sensor_node/watchdog.h
+MISSING := $(filter-out $(wildcard $(REQUIRED)),$(REQUIRED))
+TOKEN_DEFS = -DFLOOD_TOKEN_SENSOR=$(FLOOD_TOKEN_SENSOR) -DFLOOD_TOKEN_ACTUATOR=$(FLOOD_TOKEN_ACTUATOR) -DFLOOD_TOKEN_TELEMETRY=$(FLOOD_TOKEN_TELEMETRY) -DFLOOD_TOKEN_HARNESS=$(FLOOD_TOKEN_HARNESS) -DP1_SENSOR_TOKEN_VALUE=$(FLOOD_TOKEN_SENSOR)
+TEST_NAMES := test_abi test_cfg test_crc test_rt test_log test_sensor_logic test_ringbuf
+TEST_BINS := $(addprefix $(OUT)/,$(TEST_NAMES))
+.PHONY: all check-production common-tests test clean baseline resolution pi_only
+all: check-production
+	$(QCC) $(CFLAGS) $(CPPFLAGS) $(TOKEN_DEFS) $(SENSOR) $(COMMON) -o $(OUT)/sensor_node
+	$(QCC) $(CFLAGS) $(CPPFLAGS) $(TOKEN_DEFS) $(BROKER) $(COMMON) -o $(OUT)/ipc_security_broker
+	$(QCC) $(CFLAGS) $(CPPFLAGS) $(TOKEN_DEFS) $(TELEMETRY) $(COMMON) -lsocket -o $(OUT)/telemetry_genai_client
+check-production: | $(OUT)
+ifneq ($(strip $(MISSING)),)
+	$(error Production sources missing: $(MISSING). Use common-tests or test for independent verification)
+endif
+ifeq ($(strip $(FLOOD_TOKEN_SENSOR)),)
+	$(error Set all four FLOOD_TOKEN_* demonstration tokens; no approved default exists)
+endif
+ifeq ($(strip $(FLOOD_TOKEN_ACTUATOR)),)
+	$(error Missing FLOOD_TOKEN_ACTUATOR)
+endif
+ifeq ($(strip $(FLOOD_TOKEN_TELEMETRY)),)
+	$(error Missing FLOOD_TOKEN_TELEMETRY)
+endif
+ifeq ($(strip $(FLOOD_TOKEN_HARNESS)),)
+	$(error Missing FLOOD_TOKEN_HARNESS)
+endif
+$(OUT):
+ifeq ($(OS),Windows_NT)
+	@if not exist "$(subst /,\,$(OUT))" mkdir "$(subst /,\,$(OUT))"
+else
+	mkdir -p $(OUT)
+endif
+common-tests: $(TEST_BINS)
+$(OUT)/test_abi: broker/tests/test_abi.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) $< -o $@
+$(OUT)/test_cfg: broker/tests/test_cfg.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) $< -o $@
+$(OUT)/test_crc: broker/tests/test_crc.c common/crc32.c sensor_node/p1_uplink_adapter.c $(HEADERS) sensor_node/p1_uplink_adapter.h | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -DP1_SENSOR_TOKEN_VALUE=0x735431 broker/tests/test_crc.c common/crc32.c sensor_node/p1_uplink_adapter.c -o $@
+$(OUT)/test_rt: broker/tests/test_rt.c common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/test_rt.c common/rt_util.c -o $@
+$(OUT)/test_log: broker/tests/test_log.c common/tlog.c common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/test_log.c common/tlog.c common/rt_util.c -o $@
+$(OUT)/test_sensor_logic: sensor_node/tests/test_sensor_logic.c sensor_node/p1_sensor_logic.c sensor_node/p1_options.c sensor_node/p1_sensor_logic.h sensor_node/p1_options.h $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) sensor_node/tests/test_sensor_logic.c sensor_node/p1_sensor_logic.c sensor_node/p1_options.c -o $@
+$(OUT)/test_ringbuf: sensor_node/tests/test_ringbuf.c sensor_node/ringbuf.c sensor_node/ringbuf.h $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) sensor_node/tests/test_ringbuf.c sensor_node/ringbuf.c -o $@
+test: common-tests
+ifeq ($(OS),Windows_NT)
+	$(PYTHON) broker/tests/run_qnx_tests.py
+else
+	@set -e; for name in $(TEST_NAMES); do ./$(OUT)/$$name; done
+endif
+# Mode targets run on QNX after all production dependencies are integrated.
+baseline resolution pi_only: all
+ifeq ($(OS),Windows_NT)
+	$(error Deploy production binaries and run mode targets on QNX; host execution is unsupported)
+else
+	@set -e; pids=""; trap 'kill $$pids 2>/dev/null || true' EXIT INT TERM; \
+	./$(OUT)/ipc_security_broker --mode=$@ --duration=65 & pids="$$!"; \
+	./$(OUT)/sensor_node --mode=$@ --duration=60 --seed=42 --scenario=normal & pids="$$pids $$!"; \
+	./$(OUT)/telemetry_genai_client --mode=$@ --duration=60 & pids="$$pids $$!"; \
+	for pid in $$pids; do wait $$pid; done
+endif
+clean:
+ifeq ($(OS),Windows_NT)
+	@if exist "build\common-v1" rmdir /s /q "build\common-v1"
+else
+	rm -rf build/common-v1
+endif
