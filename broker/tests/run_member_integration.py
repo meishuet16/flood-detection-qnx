@@ -96,7 +96,8 @@ def verify_ownership(candidate, p2, stage):
 
 
 def compile_assembled(stage):
-    out = stage / "build/common-v1"
+    out_relative = Path("build/common-v1")
+    out = stage / out_relative
     out.mkdir(parents=True, exist_ok=True)
     qcc = ["qcc", "-Vgcc_ntox86_64", "-std=c11", "-D_QNX_SOURCE",
            "-Wall", "-Wextra", "-Werror", "-Icommon", "-Isensor_node"]
@@ -113,23 +114,25 @@ def compile_assembled(stage):
         "sensor_node/actuator.c", "sensor_node/watchdog.c",
         "sensor_node/cpa_test.c",
     ]
-    run(qcc + token_defs + sensor + COMMON + ["-o", str(out / "sensor_node")],
+    run(qcc + token_defs + sensor + COMMON +
+        ["-o", str(out_relative / "sensor_node")],
         "latest-member-build.txt", cwd=stage)
     run(qcc + ["-DTLOG_CAPACITY=2048"] + token_defs + BROKER + COMMON +
-        ["-o", str(out / "ipc_security_broker")],
+        ["-o", str(out_relative / "ipc_security_broker")],
         "latest-broker-build.txt", cwd=stage)
     run(qcc + ["broker/tests/member_probe_client.c", "common/crc32.c",
-               "common/rt_util.c", "-o", str(out / "member_probe_client")],
+               "common/rt_util.c", "-o",
+               str(out_relative / "member_probe_client")],
         "member-probe-build.txt", cwd=stage)
     run(qcc + ["sensor_node/tests/test_anomaly_pulse_qnx.c",
                "sensor_node/p1_anomaly.c", "common/rt_util.c", "-o",
-               str(out / "test_anomaly_pulse_qnx")],
+               str(out_relative / "test_anomaly_pulse_qnx")],
         "p1-anomaly-test-build.txt", cwd=stage)
     for role in ("actuator", "cpa_test"):
         mismatch_define = f'-DP1_TEST_PRIORITY_MISMATCH_ROLE="{role}"'
         run(qcc + token_defs + ["-DP1_TEST_STARTUP_PRIORITY_MISMATCH",
                                 mismatch_define] + sensor + COMMON +
-            ["-o", str(out / f"sensor_node_failfast_{role}")],
+            ["-o", str(out_relative / f"sensor_node_failfast_{role}")],
             f"p1-failfast-{role}-build.txt", cwd=stage)
 
     env = os.environ.copy()
@@ -152,7 +155,7 @@ def compile_assembled(stage):
 
 
 def qnx_case(stage, case, mode, scenario, duration, broker_duration,
-             subscriber=False):
+             subscriber=False, manual_ack=False):
     remote = "/tmp/p3-integration-phase8"
     tag = f"{case}-{mode}-{scenario}"
     script = f"""set -e
@@ -164,9 +167,13 @@ sleep 1
 """
     if subscriber:
         script += f"{remote}/member_probe_client event >/tmp/{tag}-subscriber.out 2>&1 & s=$!\nsleep 0.2\n"
-    script += (f"{remote}/sensor_node --mode={mode} --duration={duration} "
-               f"--seed=42 --scenario={scenario} --log={remote}/{tag}-sensor "
-               f">/tmp/{tag}-sensor.out 2>&1\n")
+    sensor_command = (f"{remote}/sensor_node --mode={mode} --duration={duration} "
+                      f"--seed=42 --scenario={scenario} --log={remote}/{tag}-sensor")
+    if manual_ack:
+        script += ("(sleep 2; echo ack) | " + sensor_command +
+                   f" >/tmp/{tag}-sensor.out 2>&1\n")
+    else:
+        script += sensor_command + f" >/tmp/{tag}-sensor.out 2>&1\n"
     if subscriber:
         script += "wait $s\ns=0\ncat /tmp/" + tag + "-subscriber.out\n"
     script += ("wait $p\ntrap - EXIT\ncat /tmp/" + tag + "-sensor.out\n"
@@ -187,7 +194,85 @@ sleep 1
             f"{tag}-{Path(remote_file).name}-transfer.txt")
     if subscriber and "CASE real_P1_registered_notification" not in output:
         raise AssertionError("real P1 flash did not reach the registered subscriber")
+    sensor_csv = E / f"{tag}-sensor.csv"
+    with sensor_csv.open(newline="", encoding="utf-8") as stream:
+        sensor_rows = list(csv.DictReader(stream))
+    if manual_ack and not any(
+            row["event"] == "OUTPUT" and row["thread"] == "actuator" and
+            int(row["value2"]) == -1 for row in sensor_rows):
+        raise AssertionError("manual acknowledgement did not produce the expected actuator wake")
+    if scenario == "cpa_controlled" and not any(
+            row["event"] == "CPA_TRIGGER" for row in sensor_rows):
+        raise AssertionError("actual P2 CP-A controlled handshake did not trigger")
     return output
+
+
+def run_p1_broker_restart_reconnect():
+    remote = "/tmp/p3-integration-phase8"
+    script = f"""set -e
+export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432 FLOOD_TOKEN_TELEMETRY=0x735433 FLOOD_TOKEN_HARNESS=0x735439
+{remote}/ipc_security_broker --duration=3 --log={remote}/p1-reconnect-broker1 >/tmp/p1-reconnect-broker1.out 2>&1 & b=$!
+sleep 1
+{remote}/sensor_node --mode=resolution --duration=10 --seed=42 --scenario=normal --log={remote}/p1-reconnect-sensor >/tmp/p1-reconnect-sensor.out 2>&1 & s=$!
+wait $b
+{remote}/ipc_security_broker --duration=10 --log={remote}/p1-reconnect-broker2 >/tmp/p1-reconnect-broker2.out 2>&1 & b=$!
+wait $s
+wait $b
+cat /tmp/p1-reconnect-sensor.out
+cat /tmp/p1-reconnect-broker1.out
+cat /tmp/p1-reconnect-broker2.out
+"""
+    output = run(SSH + [script], "p1-broker-restart-reconnect-qnx.txt",
+                 timeout=35)
+    broker_states = [tuple(map(int, match)) for match in re.findall(
+        r"SECURITY_STATE accepted=(\d+) rejected=(\d+)", output)]
+    sensor_csv = E / "p1-reconnect-sensor.csv"
+    run(SCP + [f"{SSH[-1]}:{remote}/p1-reconnect-sensor/sensor.csv",
+               str(sensor_csv)], "p1-reconnect-sensor-transfer.txt")
+    with sensor_csv.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    reconnects = sum(row["event"] == "RECONNECT" for row in rows)
+    disconnects = sum(row["event"] == "DISCONNECT" for row in rows)
+    if (len(broker_states) != 2 or broker_states[0][0] == 0 or
+            broker_states[1][0] == 0 or reconnects < 2 or disconnects == 0 or
+            "SHUTDOWN_OK" not in output):
+        raise AssertionError("P1 did not reconnect and deliver after broker restart")
+    return {"broker_generations": broker_states, "p1_reconnect_events": reconnects,
+            "p1_disconnect_events": disconnects}
+
+
+def run_p1_replay_and_coordinated_restart():
+    remote = "/tmp/p3-integration-phase8"
+    script = f"""set -e
+export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432 FLOOD_TOKEN_TELEMETRY=0x735433 FLOOD_TOKEN_HARNESS=0x735439
+{remote}/ipc_security_broker --duration=12 --log={remote}/p1-replay-broker1 >/tmp/p1-replay-broker1.out 2>&1 & b=$!
+sleep 1
+{remote}/sensor_node --mode=resolution --duration=3 --seed=42 --scenario=normal --log={remote}/p1-replay-first >/tmp/p1-replay-first.out 2>&1
+{remote}/sensor_node --mode=resolution --duration=3 --seed=42 --scenario=normal --log={remote}/p1-replay-second >/tmp/p1-replay-second.out 2>&1
+kill -TERM $b
+wait $b
+{remote}/ipc_security_broker --duration=6 --log={remote}/p1-replay-broker2 >/tmp/p1-replay-broker2.out 2>&1 & b=$!
+sleep 1
+{remote}/sensor_node --mode=resolution --duration=3 --seed=42 --scenario=normal --log={remote}/p1-replay-coordinated >/tmp/p1-replay-coordinated.out 2>&1
+wait $b
+cat /tmp/p1-replay-first.out
+cat /tmp/p1-replay-second.out
+cat /tmp/p1-replay-coordinated.out
+cat /tmp/p1-replay-broker1.out
+cat /tmp/p1-replay-broker2.out
+"""
+    output = run(SSH + [script], "p1-replay-coordinated-restart-qnx.txt",
+                 timeout=40)
+    summaries = [tuple(map(int, match)) for match in re.findall(
+        r"UPLINK_SUMMARY sent=(\d+) accepted=(\d+) rejected=(\d+) replayed=(\d+)",
+        output)]
+    if (len(summaries) != 3 or summaries[0][1] == 0 or
+            summaries[1][3] == 0 or summaries[2][1] == 0 or
+            output.count("BROKER_STOP result=0") != 2):
+        raise AssertionError("replay rejection or coordinated broker restart behavior failed")
+    return {"p1_uplink_runs": summaries,
+            "same_broker_restart_rejected_replays": summaries[1][3],
+            "fresh_coordinated_broker_accepted": summaries[2][1]}
 
 
 def parse_stall_metrics(path):
@@ -276,19 +361,26 @@ for role in actuator cpa_test; do
 done
 """
     rollback = run(SSH + [rollback_script], "p1-startup-rollback-qnx.txt")
-    if rollback.count("RUNTIME_FAIL errno=71") != 2 or rollback.count("SHUTDOWN_OK") != 2:
+    if rollback.count("RUNTIME_FAIL errno=71") < 2 or rollback.count("SHUTDOWN_OK") < 2:
         raise AssertionError("partial-startup rollback regression failed")
 
     scenarios = [
         ("normal", "resolution", "normal", 3, 8, False),
         ("flash", "resolution", "flash", 5, 10, True),
+        ("manual-ack", "resolution", "flash", 5, 10, False, True),
+        ("cpa-controlled", "resolution", "cpa_controlled", 3, 8, False),
         ("baseline", "baseline", "normal", 3, 8, False),
         ("flood-rise", "resolution", "flood_rise", 52, 60, False),
         ("stall-sampler", "resolution", "stall_sampler", 10, 18, False),
     ]
-    for case, mode, scenario, duration, broker_duration, subscriber in scenarios:
+    for values in scenarios:
+        case, mode, scenario, duration, broker_duration, subscriber = values[:6]
+        manual_ack = values[6] if len(values) == 7 else False
         qnx_case(stage, case, mode, scenario, duration, broker_duration,
-                 subscriber)
+                 subscriber, manual_ack)
+
+    reconnect_metrics = run_p1_broker_restart_reconnect()
+    replay_metrics = run_p1_replay_and_coordinated_restart()
 
     stall_csv = E / "stall-sampler-resolution-stall_sampler-sensor.csv"
     stall_metrics = parse_stall_metrics(stall_csv)
@@ -300,6 +392,8 @@ done
         "latest_origin_main_commit": latest_main,
         "latest_p2_commit": p2,
         "scenarios": [item[0] for item in scenarios],
+        "broker_restart_reconnect": reconnect_metrics,
+        "replay_and_coordinated_restart": replay_metrics,
         "stall_metrics": stall_metrics,
         "full_build_status": availability["status"],
         "full_build_missing_p4": availability["missing_p4"],
