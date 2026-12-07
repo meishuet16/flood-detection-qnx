@@ -1,0 +1,19 @@
+# Local QNX development setup
+
+Use the existing QNX SDP 8.0 x86_64 installation and floodqnx VirtualBox target. Keep one vCPU and 1024 MiB RAM. Do not recreate a working image. The verified host-only addresses on this laptop are Windows 192.168.56.1 and QNX 192.168.56.101; teammates must verify their own addresses.
+
+On this Windows laptop, open cmd in the repository:
+
+```bat
+call C:\Users\SCSM11\qnx800\qnxsdp-env.bat
+make common-tests
+make test
+```
+
+common-tests only cross-compiles. test also deploys and executes every independent test on QNX through the existing SSH key, then validates the copied CSV. Python 3 is required on Windows. QNX_TEST_TARGET may override root@192.168.56.101. Host-key verification remains enabled. The test runner uses the Phase 0 compatible aes128-ctr/hmac-sha2-256 options. No keys or credentials are generated or copied.
+
+Binaries go to build/common-v1; evidence goes to build/p3-verification/phase1. Both are ignored. clean removes only build/common-v1, retaining evidence. make test fails on any compile, transfer, runtime or CSV error. Runtime commands have a 60-second timeout. On a native QNX development environment with qcc/make, make test executes local test binaries directly.
+
+make all is intentionally blocked until the named P2, broker and telemetry sources are present and all four FLOOD_TOKEN_* values are explicitly supplied. It never substitutes mock code. Production paths follow the requirements pack; the actual P1 adapter/logger/runtime sources are included. Telemetry links -lsocket. Mode targets baseline, pi_only and resolution build all modules, then run on QNX with the corresponding --mode. They are basic launch targets, not P4's controlled cpa_controlled experiment scripts. No production launch has been verified in Phase 1.
+
+No new GUI screenshot was captured. Consult Phase 0 text evidence for VM settings and target version; no screenshot or integrated acceptance claim is implied.
