@@ -52,7 +52,7 @@ static int options(int argc,char **argv,broker_options_t *o) {
 }
 typedef struct {int chid,id,allow_test;} worker_args_t;
 static _Atomic int stopping,worker_error;
-static _Atomic unsigned replies,transport_errors,terminal_failures,log_drops;
+static _Atomic unsigned replies,transport_errors,terminal_failures,log_drops,cancelled,abandoned;
 static _Atomic unsigned active_requests,max_active,handled[2];
 static broker_state_t application_state;
 static broker_tokens_t source_tokens;
@@ -63,9 +63,20 @@ static void audit(const char *event,uint32_t seq,int64_t a,int64_t b,const char 
 /* A request is owned by the receiving worker until this single terminal call.
  * Failed terminal operations are recorded, never retried with a second reply. */
 static void finish(rcvid_t rcvid,int error,const void *reply,size_t length) {
+ struct _msg_info pending;
+ if(MsgInfo(rcvid,&pending)==-1) {
+  int e=errno;
+  if(e==ESRCH || e==EBADF) {atomic_fetch_add(&abandoned,1);audit("CLIENT_GONE",0,e,0,"owner releases stale request");}
+  else {atomic_fetch_add(&terminal_failures,1);audit("REPLY_FAIL",0,e,0,"MsgInfo failed");}
+  atomic_fetch_sub(&active_requests,1);return;
+ }
+ if(pending.flags&_NTO_MI_UNBLOCK_REQ) {error=ETIMEDOUT;atomic_fetch_add(&cancelled,1);audit("REQUEST_CANCEL",0,rcvid,error,"owner observes kernel unblock flag");}
  int rc=error ? MsgError(rcvid,error):MsgReply(rcvid,0,reply,length);
- if(rc==-1) {atomic_fetch_add(&terminal_failures,1);audit("REPLY_FAIL",0,errno,0,"terminal call failed");}
- else if(error) atomic_fetch_add(&transport_errors,1);
+ if(rc==-1) {
+  int e=errno;
+  if(e==ESRCH || e==EBADF) {atomic_fetch_add(&abandoned,1);audit("CLIENT_GONE",0,e,0,"client left during terminal operation");}
+  else {atomic_fetch_add(&terminal_failures,1);audit("REPLY_FAIL",0,e,0,"terminal call failed");}
+ } else if(error) atomic_fetch_add(&transport_errors,1);
  else atomic_fetch_add(&replies,1);
  atomic_fetch_sub(&active_requests,1);
 }
@@ -85,9 +96,11 @@ static void *server(void *arg) {
     int rc=broker_events_disconnect(buffer.pulse.scoid);
     audit("DISCONNECT",0,buffer.pulse.scoid,rc,"kernel disconnect");
    } else if(buffer.pulse.code==_PULSE_CODE_UNBLOCK) {
-    /* No deferred requests: only the request owner issues the terminal call.
-     * A bounded diagnostic delay ends within 100 ms, also after client timeout. */
-    audit("UNBLOCK",0,buffer.pulse.value.sival_int,0,"request owner resolves");
+    /* Never terminal-reply from the pulse receiver: its rcvid may be stale.
+     * The unique request owner checks MsgInfo flags before its terminal call. */
+    struct _msg_info pending;
+    int valid=MsgInfo((rcvid_t)buffer.pulse.value.sival_long,&pending)==0;
+    audit("UNBLOCK",0,buffer.pulse.value.sival_long,valid ? !!(pending.flags&_NTO_MI_UNBLOCK_REQ):-1,"owner-only cancellation; no pulse-side reply");
    } else if(buffer.pulse.code==PULSE_ANOMALY) {
     uint64_t now;if(!rt_now_ns(&now))broker_events_hint(buffer.pulse.scoid,buffer.pulse.value.sival_int,now);
     audit("ANOMALY_HINT",0,buffer.pulse.scoid,buffer.pulse.value.sival_int,"untrusted until accepted sensor matches");
@@ -123,6 +136,8 @@ static void *server(void *arg) {
   }
   if(info.msglen>=(ssize_t)sizeof(uint16_t) && buffer.type<=_IO_MAX) {finish(rcvid,ENOSYS,NULL,0);continue;}
   if(info.dstmsglen<(ssize_t)sizeof(flood_reply_t)) {finish(rcvid,EMSGSIZE,NULL,0);continue;}
+  struct _msg_info current;
+  if(MsgInfo(rcvid,&current)==-1 || (current.flags&_NTO_MI_UNBLOCK_REQ)) {finish(rcvid,ETIMEDOUT,NULL,0);continue;}
   uint64_t decision_time;
   if(rt_now_ns(&decision_time)) {finish(rcvid,EIO,NULL,0);continue;}
   flood_hdr_t header;broker_state_view_t view;
@@ -192,6 +207,7 @@ int main(int argc,char **argv) {
  if(atomic_load(&worker_error) || atomic_load(&terminal_failures)) result=1;
  printf("BROKER_COUNTS replies=%u errors=%u terminal_failures=%u log_drops=%u\n",atomic_load(&replies),atomic_load(&transport_errors),atomic_load(&terminal_failures),atomic_load(&log_drops));
  if(broker_events_shutdown()) result=1;
+ printf("BROKER_RECOVERY cancelled=%u abandoned=%u\n",atomic_load(&cancelled),atomic_load(&abandoned));
  if(name_detach(service,0)==-1) {perror("name_detach");result=1;}
  broker_state_view_t final={0};
  if(broker_state_read(&application_state,&final)) result=1;

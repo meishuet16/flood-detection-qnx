@@ -139,3 +139,9 @@ test-events: broker-basic broker-client $(OUT)/event_test_client
 	$(PYTHON) broker/tests/run_disconnect_tests.py
 $(OUT)/event_test_client: broker/tests/event_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/event_client.c common/crc32.c common/rt_util.c -o $@
+
+.PHONY: test-recovery
+test-recovery: broker-basic $(OUT)/recovery_test_client
+	$(PYTHON) broker/tests/run_recovery_tests.py
+$(OUT)/recovery_test_client: broker/tests/recovery_client.c broker/test_protocol.h common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker broker/tests/recovery_client.c common/rt_util.c -o $@
