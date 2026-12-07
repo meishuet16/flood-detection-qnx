@@ -166,6 +166,17 @@ $(OUT)/recovery_test_client: broker/test_assert.h broker/tests/recovery_client.c
 p3-test-client: $(OUT)/test_client
 $(OUT)/test_client: broker/test_client.c | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) $< -o $@
+
+.PHONY: p3-monitor
+p3-monitor: $(OUT)/p3_monitor
+ifeq ($(strip $(FLOOD_TOKEN_TELEMETRY)),)
+$(OUT)/p3_monitor:
+	$(error Set FLOOD_TOKEN_TELEMETRY explicitly; the monitor has no token default)
+else
+$(OUT)/p3_monitor: broker/p3_monitor.c common/crc32.c common/rt_util.c common/flood_msg.h common/flood_cfg.h common/crc32.h common/rt_util.h | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -DFLOOD_TOKEN_TELEMETRY=$(FLOOD_TOKEN_TELEMETRY) broker/p3_monitor.c common/crc32.c common/rt_util.c -o $@
+endif
+
 # Actual QNX P3 acceptance is part of make test, not a host-only mock.
 test: test-security test-telemetry test-events test-recovery test-reply-failure test-broker
 test-security test-telemetry test-events test-recovery: p3-test-client
@@ -182,7 +193,7 @@ $(OUT)/clock_overhead_client: broker/tests/clock_overhead.c | $(OUT)
 acceptance: test test-longrun test-clock-overhead
 
 .PHONY: test-integration
-test-integration: broker-basic $(OUT)/member_probe_client
+test-integration: broker-basic
 	$(PYTHON) broker/tests/run_member_integration.py
 $(OUT)/member_probe_client: broker/tests/member_probe_client.c broker/test_assert.h common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/member_probe_client.c common/crc32.c common/rt_util.c -o $@

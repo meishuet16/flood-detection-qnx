@@ -190,10 +190,10 @@ def compile_assembled(stage):
     run(qcc + ["-DTLOG_CAPACITY=2048"] + token_defs + BROKER + COMMON +
         ["-o", str(out_relative / "ipc_security_broker")],
         "latest-broker-build.txt", cwd=stage)
-    run(qcc + ["broker/tests/member_probe_client.c", "common/crc32.c",
-               "common/rt_util.c", "-o",
-               str(out_relative / "member_probe_client")],
-        "member-probe-build.txt", cwd=stage)
+    run(qcc + token_defs + ["broker/p3_monitor.c", "common/crc32.c",
+                            "common/rt_util.c", "-o",
+                            str(out_relative / "p3_monitor")],
+        "p3-monitor-build.txt", cwd=stage)
     run(qcc + ["sensor_node/tests/test_anomaly_pulse_qnx.c",
                "sensor_node/p1_anomaly.c", "common/rt_util.c", "-o",
                str(out_relative / "test_anomaly_pulse_qnx")],
@@ -257,8 +257,8 @@ def qnx_case(stage, case, mode, scenario, duration, broker_duration,
     script = f"""set -e
 export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432 FLOOD_TOKEN_TELEMETRY=0x735433 FLOOD_TOKEN_HARNESS=0x735439
 {remote}/ipc_security_broker --duration={broker_duration} --log={remote}/{tag}-broker >/tmp/{tag}-broker.out 2>&1 & p=$!
-s=0
-trap 'test $s -eq 0 || kill -TERM $s 2>/dev/null || true; kill -TERM $p 2>/dev/null || true' EXIT
+m=0
+trap 'test $m -eq 0 || kill -TERM $m 2>/dev/null || true; kill -TERM $p 2>/dev/null || true' EXIT
 ready=0
 i=0
 while [ $i -lt 300 ]; do
@@ -269,11 +269,11 @@ done
 test $ready -eq 1
 """
     if subscriber:
-        script += f"""{remote}/member_probe_client event >/tmp/{tag}-subscriber.out 2>&1 & s=$!
+        script += f"""{remote}/p3_monitor --duration={duration + 2} --interval-ms=250 >/tmp/{tag}-monitor.out 2>&1 & m=$!
 i=0
-while ! grep -q '^SUBSCRIBE_READY$' /tmp/{tag}-subscriber.out; do
-  kill -0 $s 2>/dev/null || {{ cat /tmp/{tag}-subscriber.out; exit 1; }}
-  test $i -lt 300 || {{ echo 'subscriber readiness timeout'; exit 1; }}
+while ! grep -q '^BROKER_STATUS=CONNECTED ' /tmp/{tag}-monitor.out; do
+  kill -0 $m 2>/dev/null || {{ cat /tmp/{tag}-monitor.out; exit 1; }}
+  test $i -lt 300 || {{ echo 'P3 monitor readiness timeout'; exit 1; }}
   i=$((i+1)); sleep 0.01
 done
 """
@@ -285,7 +285,7 @@ done
     else:
         script += sensor_command + f" >/tmp/{tag}-sensor.out 2>&1\n"
     if subscriber:
-        script += "wait $s\ns=0\ncat /tmp/" + tag + "-subscriber.out\n"
+        script += ("wait $m\nm=0\ncat /tmp/" + tag + "-monitor.out\n")
     script += ("wait $p\ntrap - EXIT\ncat /tmp/" + tag + "-sensor.out\n"
                "cat /tmp/" + tag + "-broker.out\n")
     output = run(SSH + [script], f"{tag}-qnx.txt", timeout=broker_duration + 35)
@@ -302,8 +302,22 @@ done
     ]:
         run(SCP + [f"{SSH[-1]}:{remote_file}", str(local_file)],
             f"{tag}-{Path(remote_file).name}-transfer.txt")
-    if subscriber and "CASE real_P1_registered_notification" not in output:
-        raise AssertionError("real P1 flash did not reach the registered subscriber")
+    if subscriber and "MONITOR_EVENT code=PULSE_ANOMALY water_level_mm=" not in output:
+        raise AssertionError("real P1 flash did not reach the P3 monitor subscription")
+    if subscriber:
+        required_monitor = [
+            "MONITOR_SNAPSHOT status=FRESH", "water_level_mm=",
+            "rainfall_um_h=", "flow_mlps=", "temperature_c=",
+            "humidity_pct=", "risk=", "quality=",
+            "MONITOR_EVENT code=PULSE_ANOMALY water_level_mm=",
+            "rejections=[E_VERSION:", "transport_errors=0",
+            "P3_MONITOR_STOP transport_errors=0",
+        ]
+        missing_monitor = [item for item in required_monitor if item not in output]
+        if missing_monitor:
+            raise AssertionError(
+                "P3 diagnostic monitor did not demonstrate actual P1 data/event: "
+                f"{missing_monitor}")
     sensor_csv = E / f"{tag}-sensor.csv"
     with sensor_csv.open(newline="", encoding="utf-8") as stream:
         sensor_rows = list(csv.DictReader(stream))
@@ -537,7 +551,7 @@ def main():
 
     remote = REMOTE
     run(SSH + [f"mkdir -p {remote}"], "integration-prepare.txt")
-    for name in ("sensor_node", "ipc_security_broker", "member_probe_client",
+    for name in ("sensor_node", "ipc_security_broker", "p3_monitor",
                  "test_anomaly_pulse_qnx", "sensor_node_failfast_actuator",
                  "sensor_node_failfast_cpa_test"):
         run(SCP + [str(stage / "build/common-v1" / name),
