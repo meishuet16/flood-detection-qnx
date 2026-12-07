@@ -20,11 +20,24 @@ int broker_validate_structure(const void *buffer,size_t capacity,
 }
 
 #include "state.h"
+#include "flood_cfg.h"
 #include <errno.h>
 #include <stdlib.h>
 int broker_tokens_load(broker_tokens_t *tokens) {
  static const char *const names[]={"FLOOD_TOKEN_SENSOR","FLOOD_TOKEN_ACTUATOR","FLOOD_TOKEN_TELEMETRY","FLOOD_TOKEN_HARNESS"};
  memset(tokens,0,sizeof(*tokens));
+#ifdef FLOOD_TOKEN_SENSOR
+ tokens->value[0]=(uint32_t)FLOOD_TOKEN_SENSOR;
+#endif
+#ifdef FLOOD_TOKEN_ACTUATOR
+ tokens->value[1]=(uint32_t)FLOOD_TOKEN_ACTUATOR;
+#endif
+#ifdef FLOOD_TOKEN_TELEMETRY
+ tokens->value[2]=(uint32_t)FLOOD_TOKEN_TELEMETRY;
+#endif
+#ifdef FLOOD_TOKEN_HARNESS
+ tokens->value[3]=(uint32_t)FLOOD_TOKEN_HARNESS;
+#endif
  for(unsigned i=0;i<4;++i) {
   const char *text=getenv(names[i]);if(!text) continue;
   char *end;errno=0;unsigned long value=strtoul(text,&end,0);
