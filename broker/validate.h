@@ -7,4 +7,7 @@
  * header copy; its presence does not imply that a request is accepted. */
 int broker_validate_structure(const void *buffer,size_t capacity,
                               ssize_t copied,ssize_t sent,flood_hdr_t *header);
+typedef struct {uint32_t value[4];} broker_tokens_t;
+int broker_tokens_load(broker_tokens_t *tokens);
+int broker_validate_token(const flood_hdr_t *header,const broker_tokens_t *tokens);
 #endif

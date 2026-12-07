@@ -29,6 +29,14 @@ Status: Phase 1 common v1 and Phase 2 basic IPC lifecycle are independently veri
 
 ## Shared decisions pending group confirmation (P3 coordinates)
 
+### Reassessment after selective-publication instructions
+
+Do not block independent implementation on all earlier proposal items. The final shared requirements already mandate monotonically increasing sequence per source, immutable sensor seq/sample timestamps, the ordered validation pipeline, the exact access policy, four quality bits and water level 0..10000 mm. P1 already rejects zero/future sample times and uses a 500-ms freshness boundary. These existing definitions are implementation inputs, not new protocol approvals.
+
+The private broker replay ledger now retains highest accepted sequence across connection closes; it is initialized only for a new broker process. This conservative in-memory behavior prevents reconnect from bypassing replay validation and does not introduce an epoch field or persistence ABI. Rejected messages never advance the ledger, and replay checking plus final acceptance are atomic. TODO(P1): confirm coordinated recovery when P1 itself restarts its sequence at 1 while the broker remains alive; no automatic sequence reset or new wire epoch is implemented. Broker restart does not promise persistent replay protection.
+
+Remaining genuinely unspecified wire contracts are the telemetry snapshot/statistics reply and registered subscription payload/lifecycle. TODO(P4): confirm exact layouts and ownership in the phase4/phase5 proposals before declaring them frozen. This does not prevent independent source validation, policy, audit, state synchronization or sensor-path tests. Tokens remain externally configured with no production defaults; test fixture values are explicitly labelled.
+
 1. Telemetry snapshot/statistics and subscription payload C ABIs are not fully frozen. See P3_INTERFACE_PROPOSAL.md for proposed content; no additional wire structs are exported yet. Agree exact field types/order/size, bounded source/subscription slots, reply schema and payload-length rules before treating them as production contracts.
 2. Agree nonzero per-source demonstration values for FLOOD_TOKEN_SENSOR/ACTUATOR/TELEMETRY/HARNESS and distribute outside Git. Makefile maps P1_SENSOR_TOKEN_VALUE to the configured sensor value. Independent CRC test token 0x735431 is solely a local test fixture.
 3. Existing compatible CRC-32/ISO-HDLC hashes header bytes [0,28), then exact payload bytes with initial/final XOR 0xffffffff. Preserve the frozen native ABI and zero-initialize explicit pad in outgoing objects. Group acknowledgement is needed before dependent members replace their private adapters; the real P1 adapter already matches.

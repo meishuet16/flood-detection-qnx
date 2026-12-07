@@ -18,3 +18,22 @@ int broker_validate_structure(const void *buffer,size_t capacity,
  if(flood_message_crc(header,payload,header->len,&crc) || crc!=header->crc) return E_CRC;
  return 0;
 }
+
+#include "state.h"
+#include <errno.h>
+#include <stdlib.h>
+int broker_tokens_load(broker_tokens_t *tokens) {
+ static const char *const names[]={"FLOOD_TOKEN_SENSOR","FLOOD_TOKEN_ACTUATOR","FLOOD_TOKEN_TELEMETRY","FLOOD_TOKEN_HARNESS"};
+ memset(tokens,0,sizeof(*tokens));
+ for(unsigned i=0;i<4;++i) {
+  const char *text=getenv(names[i]);if(!text) continue;
+  char *end;errno=0;unsigned long value=strtoul(text,&end,0);
+  if(!*text || *text=='-' || *end || errno || !value || value>UINT32_MAX) return EINVAL;
+  tokens->value[i]=(uint32_t)value;
+ }
+ return 0;
+}
+int broker_validate_token(const flood_hdr_t *h,const broker_tokens_t *tokens) {
+ int slot=broker_source_index(h->src_id);
+ return slot<0 || !tokens->value[slot] || h->token!=tokens->value[slot] ? E_TOKEN:0;
+}

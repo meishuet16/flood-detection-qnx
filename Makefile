@@ -102,8 +102,13 @@ test-broker: broker-basic broker-client
 
 .PHONY: security-structure
 security-structure: $(OUT)/test_validate
-$(OUT)/test_validate: broker/tests/test_validate.c broker/validate.c broker/validate.h common/crc32.c sensor_node/p1_uplink_adapter.c $(HEADERS) | $(OUT)
-	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker -DP1_SENSOR_TOKEN_VALUE=0x735431 broker/tests/test_validate.c broker/validate.c common/crc32.c sensor_node/p1_uplink_adapter.c -o $@
+$(OUT)/test_validate: broker/tests/test_validate.c broker/validate.c broker/state.c broker/state.h broker/validate.h common/crc32.c sensor_node/p1_uplink_adapter.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker -DP1_SENSOR_TOKEN_VALUE=0x735431 broker/tests/test_validate.c broker/validate.c broker/state.c common/crc32.c sensor_node/p1_uplink_adapter.c -o $@
 
 $(OUT)/test_headers_%: broker/tests/test_headers.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) -DHEADER_ORDER=$* broker/tests/test_headers.c -o $@
+
+.PHONY: security-state
+security-state: $(OUT)/test_state
+$(OUT)/test_state: broker/tests/test_state.c broker/state.c broker/state.h broker/validate.c broker/validate.h common/crc32.c sensor_node/p1_uplink_adapter.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker -DP1_SENSOR_TOKEN_VALUE=0x735431 broker/tests/test_state.c broker/state.c broker/validate.c common/crc32.c sensor_node/p1_uplink_adapter.c -o $@
