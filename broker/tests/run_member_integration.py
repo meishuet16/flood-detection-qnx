@@ -251,7 +251,7 @@ def compile_assembled(stage):
 
 
 def qnx_case(stage, case, mode, scenario, duration, broker_duration,
-             subscriber=False, manual_ack=False):
+             subscriber=False, manual_ack=False, fault_range_pct=0):
     remote = REMOTE
     tag = f"{case}-{mode}-{scenario}"
     script = f"""set -e
@@ -277,8 +277,10 @@ while ! grep -q '^BROKER_STATUS=CONNECTED ' /tmp/{tag}-monitor.out; do
   i=$((i+1)); sleep 0.01
 done
 """
+    fault_option = f" --fault-range-pct={fault_range_pct}" if fault_range_pct else ""
     sensor_command = (f"{remote}/sensor_node --mode={mode} --duration={duration} "
-                      f"--seed=42 --scenario={scenario} --log={remote}/{tag}-sensor")
+                      f"--seed=42 --scenario={scenario}{fault_option} "
+                      f"--log={remote}/{tag}-sensor")
     if manual_ack:
         script += ("(sleep 2; echo ack) | " + sensor_command +
                    f" >/tmp/{tag}-sensor.out 2>&1\n")
@@ -294,7 +296,18 @@ done
     if "terminal_failures=0 log_drops=0" not in output:
         raise AssertionError(f"broker terminal/log errors: {tag}")
     accepted = re.search(r"SECURITY_STATE accepted=(\d+) rejected=(\d+)", output)
-    if not accepted or int(accepted.group(1)) == 0:
+    if not accepted:
+        raise AssertionError(f"broker state summary missing: {tag}")
+    if fault_range_pct:
+        rejected_count = int(accepted.group(2))
+        codes = dict(re.findall(r"code([1-8])=(\d+)", output))
+        uplink = re.search(r"UPLINK_SUMMARY sent=(\d+) accepted=(\d+) rejected=(\d+)", output)
+        if (int(accepted.group(1)) != 0 or rejected_count == 0 or
+                int(codes.get("7", "0")) != rejected_count or not uplink or
+                int(uplink.group(1)) != rejected_count or
+                int(uplink.group(2)) != 0 or int(uplink.group(3)) != rejected_count):
+            raise AssertionError(f"P1 injected range faults did not map exactly to broker E_RANGE: {tag}")
+    elif int(accepted.group(1)) == 0:
         raise AssertionError(f"no accepted P1 records: {tag}")
     for remote_file, local_file in [
         (f"{remote}/{tag}-broker/broker.csv", E / f"{tag}-broker.csv"),
@@ -321,6 +334,22 @@ done
     sensor_csv = E / f"{tag}-sensor.csv"
     with sensor_csv.open(newline="", encoding="utf-8") as stream:
         sensor_rows = list(csv.DictReader(stream))
+    range_metrics = None
+    if fault_range_pct:
+        samples = [row for row in sensor_rows if row["event"] == "SAMPLE"]
+        if not samples or any(int(row["value1"]) != 11000 or
+                              "quality=0x0002" not in row["note"]
+                              for row in samples):
+            raise AssertionError("P1 did not produce the expected flagged 11000 mm records")
+        range_metrics = {
+            "sample_count": len(samples),
+            "all_samples_level_mm": 11000,
+            "all_samples_quality": "out-of-range bit (0x0002)",
+            "broker_E_RANGE_rejections": int(accepted.group(2)),
+            "status": "PASS",
+        }
+        (E / "range-11000-acceptance.json").write_text(
+            json.dumps(range_metrics, indent=2), encoding="utf-8")
     flood_rise_metrics = None
     if scenario == "flood_rise":
         broker_csv = E / f"{tag}-broker.csv"
@@ -363,7 +392,7 @@ done
     if scenario == "cpa_controlled" and not any(
             row["event"] == "CPA_TRIGGER" for row in sensor_rows):
         raise AssertionError("actual P2 CP-A controlled handshake did not trigger")
-    return flood_rise_metrics
+    return range_metrics if fault_range_pct else flood_rise_metrics
 
 
 def run_p1_broker_restart_reconnect():
@@ -590,13 +619,20 @@ done
         ("stall-sampler", "resolution", "stall_sampler", 10, 18, False),
     ]
     flood_rise_metrics = None
+    range_metrics = None
+    scenarios.append(("range-11000", "resolution", "normal", 3, 8,
+                      False, False, 100))
     for values in scenarios:
         case, mode, scenario, duration, broker_duration, subscriber = values[:6]
         manual_ack = values[6] if len(values) == 7 else False
+        fault_range_pct = values[7] if len(values) == 8 else 0
         scenario_result = qnx_case(stage, case, mode, scenario, duration,
-                                   broker_duration, subscriber, manual_ack)
+                                   broker_duration, subscriber, manual_ack,
+                                   fault_range_pct)
         if case == "flood-rise":
             flood_rise_metrics = scenario_result
+        elif case == "range-11000":
+            range_metrics = scenario_result
 
     reconnect_metrics = run_p1_broker_restart_reconnect()
     replay_metrics = run_p1_replay_and_coordinated_restart()
@@ -613,6 +649,7 @@ done
         "p4_commit": git("rev-parse", p4_ref) if p4_ref else None,
         "scenarios": [item[0] for item in scenarios],
         "flood_rise_prefix": flood_rise_metrics,
+        "range_11000": range_metrics,
         "broker_restart_reconnect": reconnect_metrics,
         "replay_and_coordinated_restart": replay_metrics,
         "stall_metrics": stall_metrics,
