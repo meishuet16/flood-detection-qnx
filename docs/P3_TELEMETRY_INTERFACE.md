@@ -1,0 +1,13 @@
+# P3 telemetry interface v1
+
+Status: approved by project requester as the P3 implementation baseline. P4 owner adoption is pending; this is not a claim of P4 agreement or production integration.
+
+A request is exactly one native QNX x86_64 `flood_hdr_t` (32 bytes), kind MSG_TELEMETRY_REQ, source SRC_TELEMETRY, len=0. Use the configured telemetry token, a strictly increasing source-wide sequence and CLOCK_MONOTONIC send timestamp. CRC32 covers header bytes 0..27. Connections do not reset sequence history; broker restart starts a new in-memory ledger. The request owner maintains the sequence across its threads/connections.
+
+Successful response: `flood_telemetry_reply_t` in common/flood_msg.h, 176 bytes. Offsets: ordinary ACK 0; uint16 snapshot_version 8 (=1); uint16 reserved0 10 (=0); uint32 snapshot_bytes 12 (=176); uint64 snapshot_ts_ns 16; uint32 has_sensor 24; uint32 reserved1 28; sensor_rec_t latest_sensor 32; uint32 high_seq[4] 64 (SENSOR/ACTUATOR/TELEMETRY/HARNESS); uint64 accepted 80; uint64 rejected 88; uint64 rejected_by_code[8] 96; uint64 duplicates 160; uint64 out_of_order 168. Arrays index E_VERSION through E_POLICY in order.
+
+The broker owns stored records. The response is a value copy, without pointers. Validation, source high-water update, accepted count increment and snapshot copy occur under the same priority-inheritance mutex. The returned accepted count includes this query. Snapshot timestamp is sampled immediately after the atomic copy, outside the lock; it is not the original sample timestamp. `reply.seq_ack` acknowledges the query, while `latest_sensor.seq` identifies the sensor sample. The original `sample_ts_ns` is preserved.
+
+Before the first sensor record, has_sensor=0 and the complete record is zero. Consumers must display UNKNOWN rather than NORMAL. Rejected input cannot alter accepted records/high-water values. Rejection counters can change. Transport errors do not increment application rejection counters. Insufficient receive capacity for a successful snapshot returns MsgError(EMSGSIZE), without accepting the request sequence. Application rejection uses the unchanged 8-byte flood_reply_t, negative status and seq_ack=0. QNX MsgSend success is distinct from application status=0.
+
+Run `make test-telemetry` on the configured Windows host with SDP initialized. It deploys only P3-owned tests to the local QNX VM. Actual evidence is build/p3-verification/phase4/snapshot-acceptance.txt and snapshot-audit.csv. Latest development run: 405 accepted, 1 rejected; 201 valid sensor records; 204 queries; 200 query burst completed in 4,448,110 ns. This is one observed burst, not a WCET guarantee. Other security and two-worker regression tests also pass.

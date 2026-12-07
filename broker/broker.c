@@ -121,12 +121,22 @@ static void *server(void *arg) {
   if(info.dstmsglen<(ssize_t)sizeof(flood_reply_t)) {finish(rcvid,EMSGSIZE,NULL,0);continue;}
   uint64_t decision_time;
   if(rt_now_ns(&decision_time)) {finish(rcvid,EIO,NULL,0);continue;}
-  flood_hdr_t header;
-  int status=broker_security_process(&application_state,&source_tokens,&buffer,sizeof(buffer),info.msglen,info.srcmsglen,decision_time,&header);
+  flood_hdr_t header;broker_state_view_t view;
+  int status=broker_security_snapshot(&application_state,&source_tokens,&buffer,sizeof(buffer),info.msglen,info.srcmsglen,decision_time,(size_t)info.dstmsglen,&header,&view);
   int n=snprintf(detail,sizeof(detail),"src=%u code=%d reason=%s pid=%ld uid=%lu peer_error=%d",header.src_id,status,broker_reject_reason(status),peer_error ? -1L:(long)peer.pid,peer_error ? 0UL:(unsigned long)peer.cred.euid,peer_error);
   if(n<0 || (size_t)n>=sizeof(detail)) {atomic_store(&worker_error,EIO);}
   audit(status>0 ? "MSG_UNSUPPORTED":status ? "MSG_REJ":"MSG_OK",header.seq,header.src_id,status,detail);
-  if(status>0) finish(rcvid,status,NULL,0);
+  if(!status && header.kind==MSG_TELEMETRY_REQ) {
+   flood_telemetry_reply_t snapshot={0};snapshot.reply.seq_ack=header.seq;
+   snapshot.snapshot_version=1;snapshot.snapshot_bytes=sizeof(snapshot);
+   if(rt_now_ns(&snapshot.snapshot_ts_ns)) {finish(rcvid,EIO,NULL,0);continue;}
+   snapshot.has_sensor=(uint32_t)view.has_sensor;snapshot.latest_sensor=view.latest;
+   memcpy(snapshot.high_seq,view.high_seq,sizeof(snapshot.high_seq));
+   snapshot.accepted=view.accepted;snapshot.rejected=view.rejected;
+   memcpy(snapshot.rejected_by_code,view.reject_code,sizeof(snapshot.rejected_by_code));
+   snapshot.duplicates=view.duplicates;snapshot.out_of_order=view.out_of_order;
+   finish(rcvid,0,&snapshot,sizeof(snapshot));
+  } else if(status>0) finish(rcvid,status,NULL,0);
   else {flood_reply_t reply={.status=status,.seq_ack=status ? 0:header.seq};finish(rcvid,0,&reply,sizeof(reply));}
 
  }

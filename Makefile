@@ -22,7 +22,7 @@ TEST_BINS := $(addprefix $(OUT)/,$(TEST_NAMES))
 .PHONY: all check-production common-tests test clean baseline resolution pi_only
 all: check-production
 	$(QCC) $(CFLAGS) $(CPPFLAGS) $(TOKEN_DEFS) $(SENSOR) $(COMMON) -o $(OUT)/sensor_node
-	$(QCC) $(CFLAGS) $(CPPFLAGS) $(TOKEN_DEFS) $(BROKER) $(COMMON) -o $(OUT)/ipc_security_broker
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -DTLOG_CAPACITY=2048 $(TOKEN_DEFS) $(BROKER) $(COMMON) -o $(OUT)/ipc_security_broker
 	$(QCC) $(CFLAGS) $(CPPFLAGS) $(TOKEN_DEFS) $(TELEMETRY) $(COMMON) -lsocket -o $(OUT)/telemetry_genai_client
 check-production: | $(OUT)
 ifneq ($(strip $(MISSING)),)
@@ -126,3 +126,9 @@ $(OUT)/security_client: broker/tests/security_client.c sensor_node/p1_uplink_ada
 
 $(OUT)/test_policy: broker/tests/test_policy.c broker/policy.c broker/policy.h broker/validate.c broker/validate.h broker/state.c broker/state.h common/crc32.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker broker/tests/test_policy.c broker/policy.c broker/validate.c broker/state.c common/crc32.c -o $@
+
+.PHONY: test-telemetry
+test-telemetry: broker-basic $(OUT)/telemetry_test_client
+	$(PYTHON) broker/tests/run_telemetry_tests.py
+$(OUT)/telemetry_test_client: broker/tests/telemetry_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/telemetry_client.c common/crc32.c common/rt_util.c -o $@

@@ -24,4 +24,7 @@ int broker_state_reject(broker_state_t *state,int status);
  * unsupported operation/transport failure that does not advance acceptance. */
 int broker_state_apply(broker_state_t *state,const flood_hdr_t *h,
  const sensor_rec_t *record,broker_remaining_check_t check,void *context);
+int broker_state_apply_snapshot(broker_state_t *state,const flood_hdr_t *h,
+ const sensor_rec_t *record,broker_remaining_check_t check,void *context,
+ broker_state_view_t *snapshot);
 #endif

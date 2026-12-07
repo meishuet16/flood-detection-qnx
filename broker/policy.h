@@ -9,4 +9,7 @@ const char *broker_reject_reason(int status);
 int broker_security_process(broker_state_t *state,const broker_tokens_t *tokens,
  const void *buffer,size_t capacity,ssize_t copied,ssize_t sent,uint64_t now,
  flood_hdr_t *header);
+int broker_security_snapshot(broker_state_t *state,const broker_tokens_t *tokens,
+ const void *buffer,size_t capacity,ssize_t copied,ssize_t sent,uint64_t now,
+ size_t reply_capacity,flood_hdr_t *header,broker_state_view_t *view);
 #endif

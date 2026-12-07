@@ -12,6 +12,7 @@ int broker_validate_structure(const void *buffer,size_t capacity,
   * potentially overflowing addition of untrusted declared payload length. */
  if(copied!=sent || (size_t)copied>capacity || (size_t)sent-sizeof(*header)!=header->len) return E_LEN;
  if(header->kind==MSG_SENSOR && header->len!=sizeof(sensor_rec_t)) return E_LEN;
+ if(header->kind==MSG_TELEMETRY_REQ && header->len) return E_LEN;
  /* Stage 4: hash received bytes verbatim, excluding the crc field. */
  uint32_t crc;
  const unsigned char *payload=(const unsigned char *)buffer+sizeof(*header);

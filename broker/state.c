@@ -26,8 +26,9 @@ int broker_state_read(broker_state_t *state,broker_state_view_t *out) {
 int broker_state_reject(broker_state_t *state,int status) {
  checked(pthread_mutex_lock(&state->mutex));rejected(&state->view,status);checked(pthread_mutex_unlock(&state->mutex));return status;
 }
-int broker_state_apply(broker_state_t *state,const flood_hdr_t *h,
- const sensor_rec_t *record,broker_remaining_check_t check,void *context) {
+int broker_state_apply_snapshot(broker_state_t *state,const flood_hdr_t *h,
+ const sensor_rec_t *record,broker_remaining_check_t check,void *context,
+ broker_state_view_t *snapshot) {
  int slot=broker_source_index(h->src_id);
  if(slot<0) return broker_state_reject(state,E_TOKEN);
  checked(pthread_mutex_lock(&state->mutex));
@@ -40,5 +41,11 @@ int broker_state_apply(broker_state_t *state,const flood_hdr_t *h,
   v->high_seq[slot]=h->seq;++v->accepted;
   if(h->kind==MSG_SENSOR && record) {v->latest=*record;v->has_sensor=1;}
  } else rejected(v,status);
+ if(snapshot) *snapshot=*v;
  checked(pthread_mutex_unlock(&state->mutex));return status;
+}
+
+int broker_state_apply(broker_state_t *state,const flood_hdr_t *h,
+ const sensor_rec_t *record,broker_remaining_check_t check,void *context) {
+ return broker_state_apply_snapshot(state,h,record,check,context,NULL);
 }
