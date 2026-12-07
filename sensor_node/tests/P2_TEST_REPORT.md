@@ -63,9 +63,15 @@ Max observed 1.99 us (baseline run), budget Ci = 2 ms.
 All runs above had **no broker running**; CRITICAL still fired locally in
 `flash` (0.036 ms). A run with a real broker killed mid-run waits for P3.
 
+### Integrated build (main + p1-sensor d9ba71f + p2-actuator, real common/)
+
+Compiled with P3's `common/` and P1's fail-fast runtime, no warnings; 10 s runs on QNX:
+CP-A baseline 97.2 ms / 20 of 20 missed, pi_only 40.1 ms / 19 of 20,
+resolution 0.023 ms / 0 of 20. `--scenario=stall_sampler`: `HB_MISS sampler`
+then recovered, using P2's real watchdog.
+
 ## Not yet tested
 
-- Watchdog stall inside the full `sensor_node` (needs a sampler stall hook).
 - CRITICAL with a real broker killed mid-run (needs P3's broker).
 - 60 s x 3 runs, `.kev` traces and System Profiler screenshots.
 
