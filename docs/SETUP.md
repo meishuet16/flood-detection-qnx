@@ -75,7 +75,7 @@ $remote = 'chmod 700 /tmp/p3-manual/ipc_security_broker /tmp/p3-manual/p3_monito
 ssh -F $cfg $target $remote
 ~~~
 
-Verified output included BROKER_STATUS=CONNECTED, repeated status=NO DATA snapshots, seven accepted telemetry queries, zero transport/rejection errors, both exit codes zero and SERVICE_REMOVED=YES. This is the P3 diagnostic monitor, not a P4 dashboard.
+Verified output included BROKER_STATUS=CONNECTED, six displayed status=NO DATA snapshots, an accepted-message counter reaching seven (including the subscription and telemetry requests), zero transport/rejection errors, both exit codes zero and SERVICE_REMOVED=YES. This is the P3 diagnostic monitor, not a P4 dashboard.
 
 To observe actual P1/P2 sensor values and the asynchronous 2603 mm anomaly, run make test-integration and review build/p3-verification/phase8/flash-resolution-flash-qnx.txt. That run also shows STALE DATA after the sensor stops. The runner owns its project test processes and performs bounded cleanup.
 
