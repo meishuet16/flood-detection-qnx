@@ -134,11 +134,21 @@ $(OUT)/telemetry_test_client: broker/test_assert.h broker/tests/telemetry_client
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/telemetry_client.c common/crc32.c common/rt_util.c -o $@
 
 .PHONY: test-events
-test-events: broker-basic broker-client $(OUT)/event_test_client
+test-events: broker-basic broker-client $(OUT)/event_test_client $(OUT)/ipc_security_broker_event_test $(OUT)/event_lifecycle_client $(OUT)/test_event_log_drops
 	$(PYTHON) broker/tests/run_event_tests.py
 	$(PYTHON) broker/tests/run_disconnect_tests.py
+	$(PYTHON) broker/tests/run_event_lifecycle_tests.py
+	$(PYTHON) broker/tests/run_event_log_drop_tests.py
 $(OUT)/event_test_client: broker/test_assert.h broker/tests/event_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/event_client.c common/crc32.c common/rt_util.c -o $@
+
+$(OUT)/ipc_security_broker_event_test: $(BROKER) broker/events.h broker/policy.h broker/validate.h broker/state.h $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -DTLOG_CAPACITY=2048 -DP3_EVENT_TEST_HOOKS $(BROKER) $(COMMON) -o $@
+
+$(OUT)/event_lifecycle_client: broker/tests/event_lifecycle_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/event_lifecycle_client.c common/crc32.c common/rt_util.c -o $@
+$(OUT)/test_event_log_drops: broker/tests/test_event_log_drops.c broker/events.c broker/events.h common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker -DP3_EVENT_TEST_HOOKS broker/events.c broker/tests/test_event_log_drops.c common/rt_util.c -o $@
 
 .PHONY: test-recovery
 test-recovery: broker-basic $(OUT)/recovery_test_client
@@ -154,12 +164,16 @@ $(OUT)/test_client: broker/test_client.c | $(OUT)
 test: test-security test-telemetry test-events test-recovery test-broker
 test-security test-telemetry test-events test-recovery: p3-test-client
 
-.PHONY: test-longrun acceptance
+.PHONY: test-longrun test-clock-overhead acceptance
 test-longrun: broker-basic $(OUT)/longrun_test_client
 	$(PYTHON) broker/tests/run_longrun_tests.py
 $(OUT)/longrun_test_client: broker/test_assert.h broker/tests/longrun_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/longrun_client.c common/crc32.c common/rt_util.c -o $@
-acceptance: test test-longrun
+test-clock-overhead: $(OUT)/clock_overhead_client
+	$(PYTHON) broker/tests/run_clock_overhead.py
+$(OUT)/clock_overhead_client: broker/tests/clock_overhead.c | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) $< -o $@
+acceptance: test test-longrun test-clock-overhead
 
 .PHONY: test-integration
 test-integration: broker-basic $(OUT)/member_probe_client

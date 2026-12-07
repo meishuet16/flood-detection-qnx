@@ -7,12 +7,22 @@ if __name__=='__main__':
  out=run(SSH+["""set -e
 chmod 700 /tmp/p3-disconnect/*
 export FLOOD_TOKEN_TELEMETRY=0x735433
-/tmp/p3-disconnect/ipc_security_broker --test-handshake --duration=4 --log=/tmp/p3-disconnect-log >/tmp/p3-disconnect.out 2>&1 & p=$!
+/tmp/p3-disconnect/ipc_security_broker --test-handshake --duration=8 --log=/tmp/p3-disconnect-log >/tmp/p3-disconnect.out 2>&1 & p=$!
 s=0
 trap 'test $s -eq 0 || kill -TERM $s 2>/dev/null || true; kill -TERM $p 2>/dev/null || true' EXIT
-sleep 1
+ i=0
+while ! grep -q '^BROKER_READY ' /tmp/p3-disconnect.out; do
+  kill -0 $p 2>/dev/null || { cat /tmp/p3-disconnect.out; exit 1; }
+  test $i -lt 300 || { echo 'broker readiness timeout'; exit 1; }
+  i=$((i+1)); sleep 0.01
+done
 /tmp/p3-disconnect/test_client subscriber-hold >/tmp/p3-held-subscriber.out 2>&1 & s=$!
-sleep 1
+i=0
+while ! grep -q '^SUBSCRIBER_READY$' /tmp/p3-held-subscriber.out; do
+  kill -0 $s 2>/dev/null || { cat /tmp/p3-held-subscriber.out; exit 1; }
+  test $i -lt 300 || { echo 'subscriber readiness timeout'; exit 1; }
+  i=$((i+1)); sleep 0.01
+done
 cat /tmp/p3-held-subscriber.out
 kill -KILL $s
 wait $s || true

@@ -4,11 +4,13 @@
 #include <string.h>
 #include <time.h>
 static void checked(int e) {if(e) abort();}
-static _Thread_local uint64_t wait_ns;
+static _Thread_local uint64_t lock_scope_ns;
+static _Thread_local uint64_t lock_started_ns;
 static uint64_t monotonic(void) {struct timespec t;checked(clock_gettime(CLOCK_MONOTONIC,&t));return (uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec;}
-static void state_lock(broker_state_t *state) {uint64_t before=monotonic();checked(pthread_mutex_lock(&state->mutex));wait_ns+=monotonic()-before;}
-void broker_lock_timing_reset(void) {wait_ns=0;}
-uint64_t broker_lock_timing_ns(void) {return wait_ns;}
+static void state_lock(broker_state_t *state) {lock_started_ns=monotonic();checked(pthread_mutex_lock(&state->mutex));}
+static void state_unlock(broker_state_t *state) {checked(pthread_mutex_unlock(&state->mutex));lock_scope_ns+=monotonic()-lock_started_ns;}
+void broker_lock_timing_reset(void) {lock_scope_ns=0;}
+uint64_t broker_lock_timing_ns(void) {return lock_scope_ns;}
 int broker_source_index(uint16_t source) {
  switch(source) {case SRC_SENSOR:return 0;case SRC_ACTUATOR:return 1;
  case SRC_TELEMETRY:return 2;case SRC_HARNESS:return 3;default:return -1;}
@@ -27,10 +29,10 @@ static void rejected(broker_state_view_t *v,int status) {
 }
 int broker_state_read(broker_state_t *state,broker_state_view_t *out) {
  if(!state || !out) return EINVAL;
- state_lock(state);*out=state->view;checked(pthread_mutex_unlock(&state->mutex));return 0;
+ state_lock(state);*out=state->view;state_unlock(state);return 0;
 }
 int broker_state_reject(broker_state_t *state,int status) {
- state_lock(state);rejected(&state->view,status);checked(pthread_mutex_unlock(&state->mutex));return status;
+ state_lock(state);rejected(&state->view,status);state_unlock(state);return status;
 }
 int broker_state_apply_snapshot(broker_state_t *state,const flood_hdr_t *h,
  const sensor_rec_t *record,broker_remaining_check_t check,void *context,
@@ -48,7 +50,7 @@ int broker_state_apply_snapshot(broker_state_t *state,const flood_hdr_t *h,
   if(h->kind==MSG_SENSOR && record) {v->latest=*record;v->has_sensor=1;}
  } else rejected(v,status);
  if(snapshot) *snapshot=*v;
- checked(pthread_mutex_unlock(&state->mutex));return status;
+ state_unlock(state);return status;
 }
 
 int broker_state_apply(broker_state_t *state,const flood_hdr_t *h,

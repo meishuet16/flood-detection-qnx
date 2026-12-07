@@ -8,10 +8,13 @@
 
 #include <errno.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 #define SUBSCRIPTIONS 8u
 #define CORRELATIONS 8u
@@ -68,6 +71,8 @@ static pthread_mutex_t mutex;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 static pthread_t thread;
 static int stopping;
+static int delivery_started;
+static int delivery_start_error;
 static unsigned correlation_next;
 static unsigned accepted_next;
 static unsigned rejected_next;
@@ -75,6 +80,47 @@ static uint64_t generation;
 static int have_risk;
 static uint8_t last_severity;
 static int was_degraded;
+static _Atomic unsigned event_log_drops;
+
+static void event_log(const char *name, uint32_t seq, int64_t value1,
+                      int64_t value2, const char *note)
+{
+    if (tlog_emit("events", name, seq, value1, value2, note) != 0) {
+        atomic_fetch_add_explicit(&event_log_drops, 1u, memory_order_relaxed);
+    }
+}
+
+#ifdef P3_EVENT_TEST_HOOKS
+void broker_events_test_emit_log(void)
+{
+    event_log("EVENT_TEST", 0u, 0, 0, "test-only logger failure accounting");
+}
+#endif
+
+#ifdef P3_EVENT_TEST_HOOKS
+/* Test-only rendezvous used to make delivery/disconnect races deterministic.
+ * It is reached after releasing the event mutex and is absent from production
+ * broker builds. The wait is bounded so a failed test controller cannot hang. */
+static void test_delivery_gate(const char *stage)
+{
+    const char *directory = getenv("P3_EVENT_TEST_GATE_DIR");
+    if (!directory || !*directory) return;
+    const char *selected = getenv("P3_EVENT_TEST_GATE_STAGE");
+    if (selected && *selected && strcmp(selected, stage) != 0) return;
+    char entered[512], release[512];
+    const char *marker_name = strcmp(stage, "call") == 0 ? "calling" : "entered";
+    int a = snprintf(entered, sizeof(entered), "%s/%s", directory, marker_name);
+    int b = snprintf(release, sizeof(release), "%s/release", directory);
+    if (a < 0 || (size_t)a >= sizeof(entered) ||
+        b < 0 || (size_t)b >= sizeof(release)) return;
+    FILE *marker = fopen(entered, "a");
+    if (marker) fclose(marker);
+    const struct timespec tick = {0, 1000000L};
+    for (unsigned i = 0; i < 3000u && access(release, F_OK) != 0; ++i) {
+        while (nanosleep(&tick, NULL) == -1 && errno == EINTR) {}
+    }
+}
+#endif
 
 static void checked(int error)
 {
@@ -211,9 +257,14 @@ static void *deliver(void *unused)
     (void)unused;
     int error = rt_set_sched(SCHED_FIFO, 10);
     if (!error) error = rt_print_self("broker-event-delivery", SCHED_FIFO, 10);
-    if (error) return (void *)(intptr_t)error;
-
     checked(pthread_mutex_lock(&mutex));
+    delivery_start_error = error;
+    delivery_started = 1;
+    checked(pthread_cond_broadcast(&changed));
+    if (error) {
+        checked(pthread_mutex_unlock(&mutex));
+        return (void *)(intptr_t)error;
+    }
     for (;;) {
         int slot = -1;
         for (unsigned i = 0; i < SUBSCRIPTIONS; ++i) {
@@ -233,12 +284,30 @@ static void *deliver(void *unused)
         ++subs[slot].inflight;
         checked(pthread_mutex_unlock(&mutex));
 
+#ifdef P3_EVENT_TEST_HOOKS
+        test_delivery_gate("before");
+#endif
+        checked(pthread_mutex_lock(&mutex));
+        int current = subs[slot].used && !subs[slot].closing &&
+            subs[slot].scoid == job.scoid && subs[slot].rcvid == job.rcvid &&
+            subs[slot].generation == job.generation;
+        if (!current) {
+            if (subs[slot].inflight > 0) --subs[slot].inflight;
+            checked(pthread_cond_broadcast(&changed));
+        }
+        checked(pthread_mutex_unlock(&mutex));
+        if (!current) {
+            event_log("EVENT_CANCELLED", 0, job.scoid, job.level,
+                      "subscription changed before delivery");
+            checked(pthread_mutex_lock(&mutex));
+            continue;
+        }
+#ifdef P3_EVENT_TEST_HOOKS
+        test_delivery_gate("call");
+#endif
         job.event.sigev_value.sival_int = job.level;
         int result = MsgDeliverEvent(job.rcvid, &job.event);
         int deliver_error = result == -1 ? errno : 0;
-        (void)tlog_emit("events", result == -1 ? "EVENT_FAIL" : "EVENT_SENT",
-                        0, job.scoid, deliver_error,
-                        "registered anomaly value=water_mm");
 
         checked(pthread_mutex_lock(&mutex));
         --subs[slot].inflight;
@@ -249,6 +318,11 @@ static void *deliver(void *unused)
             subs[slot].used = 0;
         }
         checked(pthread_cond_broadcast(&changed));
+        checked(pthread_mutex_unlock(&mutex));
+        event_log(result == -1 ? "EVENT_FAIL" : "EVENT_SENT", 0,
+                  job.scoid, deliver_error,
+                  "registered anomaly value=water_mm");
+        checked(pthread_mutex_lock(&mutex));
     }
     checked(pthread_mutex_unlock(&mutex));
     return NULL;
@@ -276,10 +350,24 @@ int broker_events_init(void)
     have_risk = 0;
     last_severity = 0u;
     was_degraded = 0;
+    delivery_started = 0;
+    delivery_start_error = 0;
+    atomic_store_explicit(&event_log_drops, 0u, memory_order_relaxed);
     error = pthread_create(&thread, NULL, deliver, NULL);
     if (error) {
         int clean = pthread_mutex_destroy(&mutex);
         return clean ? clean : error;
+    }
+    checked(pthread_mutex_lock(&mutex));
+    while (!delivery_started) checked(pthread_cond_wait(&changed, &mutex));
+    int startup_error = delivery_start_error;
+    checked(pthread_mutex_unlock(&mutex));
+    if (startup_error) {
+        void *result = NULL;
+        int join_error = pthread_join(thread, &result);
+        int clean_error = pthread_mutex_destroy(&mutex);
+        if (startup_error < 0) startup_error = -startup_error;
+        return startup_error ? startup_error : join_error ? join_error : clean_error;
     }
     return 0;
 }
@@ -294,6 +382,11 @@ int broker_events_shutdown(void)
     int error = pthread_join(thread, &result);
     int clean = pthread_mutex_destroy(&mutex);
     return error ? error : result ? (int)(intptr_t)result : clean;
+}
+
+unsigned broker_events_log_drops(void)
+{
+    return atomic_load_explicit(&event_log_drops, memory_order_relaxed);
 }
 
 void broker_events_anomaly(int scoid, uint32_t seq, int level, uint64_t now)
@@ -397,6 +490,10 @@ int broker_events_accept(const flood_hdr_t *header, const sensor_rec_t *record,
         if (slot < 0 || subs[slot].closing) {
             checked(pthread_mutex_unlock(&mutex));
             return ENOSPC;
+        }
+        if (subs[slot].used && subs[slot].inflight) {
+            checked(pthread_mutex_unlock(&mutex));
+            return EBUSY;
         }
 
         /* The kernel validates the opaque registered handle on delivery. */
