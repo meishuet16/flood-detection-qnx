@@ -178,9 +178,23 @@ void *actuator_thread(void *arg)
         current = next;
         record_exec(&stats, exec_ns);
 
-        /* Latency only for a new cause record (ack / watchdog-only changes
-           reuse the old sample timestamp). */
-        if (state.sample_ts_ns != 0u && state.sample_ts_ns != last_sample_ts) {
+        /* DEGRADED means "no valid data for > 500 ms" (file 01 §1.3), so its
+           cause record is the LAST GOOD sample and is >= 500 ms old by
+           definition. Sample->output latency is meaningless here and is not
+           a 20 ms deadline event; log the data age separately instead. The
+           fail-safe reaction time is HB_MISS / STATE -> OUTPUT. */
+        if (state.risk == RISK_DEGRADED) {
+            if (state.sample_ts_ns != 0u && state.sample_ts_ns != last_sample_ts) {
+                last_sample_ts = state.sample_ts_ns;
+                p1_log_emit_at("actuator", "DEGRADED_OUT", out_ts, state.seq,
+                               (int64_t)(out_ts - state.sample_ts_ns),
+                               (int64_t)STALE_NS,
+                               "data_age_ns, not a deadline event");
+            }
+        } else if (state.sample_ts_ns != 0u &&
+                   state.sample_ts_ns != last_sample_ts) {
+            /* Latency only for a new cause record (ack / watchdog-only
+               changes reuse the old sample timestamp). */
             last_sample_ts = state.sample_ts_ns;
             latency_ns = (int64_t)(out_ts - state.sample_ts_ns);
             ++stats.latency_count;
