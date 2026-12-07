@@ -99,3 +99,8 @@ $(OUT)/ipc_smoke_client: broker/tests/ipc_smoke_client.c broker/test_protocol.h 
 .PHONY: test-broker
 test-broker: broker-basic broker-client
 	$(PYTHON) broker/tests/run_broker_tests.py
+
+.PHONY: security-structure
+security-structure: $(OUT)/test_validate
+$(OUT)/test_validate: broker/tests/test_validate.c broker/validate.c broker/validate.h common/crc32.c sensor_node/p1_uplink_adapter.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker -DP1_SENSOR_TOKEN_VALUE=0x735431 broker/tests/test_validate.c broker/validate.c common/crc32.c sensor_node/p1_uplink_adapter.c -o $@
