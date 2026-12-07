@@ -37,3 +37,20 @@ int broker_validate_token(const flood_hdr_t *h,const broker_tokens_t *tokens) {
  int slot=broker_source_index(h->src_id);
  return slot<0 || !tokens->value[slot] || h->token!=tokens->value[slot] ? E_TOKEN:0;
 }
+
+#include "flood_cfg.h"
+static int stale(uint64_t timestamp,uint64_t now) {
+ return !timestamp || timestamp>now || now-timestamp>STALE_NS;
+}
+int broker_validate_freshness(const flood_hdr_t *h,const sensor_rec_t *r,uint64_t now) {
+ if(stale(h->ts_ns,now)) return E_STALE;
+ if(h->kind==MSG_SENSOR && (!r || stale(r->sample_ts_ns,now) || r->sample_ts_ns>h->ts_ns)) return E_STALE;
+ return 0;
+}
+int broker_validate_ranges(const flood_hdr_t *h,const sensor_rec_t *r) {
+ if(h->kind!=MSG_SENSOR) return 0;
+ if(!r || h->seq!=r->seq || r->level_mm<0 || r->level_mm>LVL_MAX_MM || r->risk>4 || (r->quality & ~0x0fu)) return E_RANGE;
+ /* Known fault flags are telemetry, not permission to bypass numeric checks.
+  * No extra rain/flow/temp/humidity physical ranges are frozen in the pack. */
+ return 0;
+}

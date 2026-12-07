@@ -10,4 +10,6 @@ int broker_validate_structure(const void *buffer,size_t capacity,
 typedef struct {uint32_t value[4];} broker_tokens_t;
 int broker_tokens_load(broker_tokens_t *tokens);
 int broker_validate_token(const flood_hdr_t *header,const broker_tokens_t *tokens);
+int broker_validate_freshness(const flood_hdr_t *header,const sensor_rec_t *record,uint64_t now_ns);
+int broker_validate_ranges(const flood_hdr_t *header,const sensor_rec_t *record);
 #endif
