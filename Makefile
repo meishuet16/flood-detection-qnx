@@ -12,7 +12,7 @@ CFLAGS += -Vgcc_ntox86_64 -std=c11 -Wall -Wextra -Werror
 HEADERS := $(wildcard common/*.h)
 COMMON := common/crc32.c common/rt_util.c common/tlog.c
 SENSOR := sensor_node/main.c sensor_node/p1_options.c sensor_node/p1_runtime.c sensor_node/sampler.c sensor_node/ringbuf.c sensor_node/fusion.c sensor_node/p1_sensor_logic.c sensor_node/p1_cpb.c sensor_node/p1_anomaly.c sensor_node/p1_cpa_sync.c sensor_node/p1_uplink_adapter.c sensor_node/p1_log.c sensor_node/uplink.c sensor_node/shared_state.c sensor_node/actuator.c sensor_node/watchdog.c sensor_node/cpa_test.c
-BROKER := broker/broker.c broker/validate.c broker/policy.c broker/state.c
+BROKER := broker/events.c broker/broker.c broker/validate.c broker/policy.c broker/state.c
 TELEMETRY := telemetry/telemetry.c telemetry/bridge.c telemetry/harness.c
 REQUIRED := $(SENSOR) $(BROKER) $(TELEMETRY) sensor_node/shared_state.h sensor_node/watchdog.h
 MISSING := $(filter-out $(wildcard $(REQUIRED)),$(REQUIRED))
@@ -88,8 +88,8 @@ endif
 # Independent Phase 2 service; no validate/policy modules are claimed yet.
 .PHONY: broker-basic
 broker-basic: $(OUT)/ipc_security_broker
-$(OUT)/ipc_security_broker: broker/broker.c broker/test_protocol.h broker/policy.c broker/policy.h broker/validate.c broker/validate.h broker/state.c broker/state.h $(COMMON) $(HEADERS) | $(OUT)
-	$(QCC) $(CFLAGS) $(CPPFLAGS) -DTLOG_CAPACITY=2048 broker/broker.c broker/policy.c broker/validate.c broker/state.c $(COMMON) -o $@
+$(OUT)/ipc_security_broker: broker/events.c broker/events.h broker/broker.c broker/test_protocol.h broker/policy.c broker/policy.h broker/validate.c broker/validate.h broker/state.c broker/state.h $(COMMON) $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -DTLOG_CAPACITY=2048 broker/events.c broker/broker.c broker/policy.c broker/validate.c broker/state.c $(COMMON) -o $@
 
 .PHONY: broker-client
 broker-client: $(OUT)/ipc_smoke_client
@@ -132,3 +132,9 @@ test-telemetry: broker-basic $(OUT)/telemetry_test_client
 	$(PYTHON) broker/tests/run_telemetry_tests.py
 $(OUT)/telemetry_test_client: broker/tests/telemetry_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/telemetry_client.c common/crc32.c common/rt_util.c -o $@
+
+.PHONY: test-events
+test-events: broker-basic $(OUT)/event_test_client
+	$(PYTHON) broker/tests/run_event_tests.py
+$(OUT)/event_test_client: broker/tests/event_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/event_client.c common/crc32.c common/rt_util.c -o $@

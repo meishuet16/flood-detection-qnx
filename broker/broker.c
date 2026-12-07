@@ -4,6 +4,7 @@
 #include "tlog.h"
 #include "test_protocol.h"
 #include "policy.h"
+#include "events.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <unistd.h>
@@ -81,12 +82,15 @@ static void *server(void *arg) {
   if(rcvid==-1) {if(errno==ETIMEDOUT || errno==EINTR) continue;atomic_store(&worker_error,errno);break;}
   if(rcvid==0) {
    if(buffer.pulse.code==_PULSE_CODE_DISCONNECT) {
-    int rc=ConnectDetach(buffer.pulse.scoid);
-    audit("DISCONNECT",0,buffer.pulse.scoid,rc==-1 ? errno:0,"kernel disconnect");
+    int rc=broker_events_disconnect(buffer.pulse.scoid);
+    audit("DISCONNECT",0,buffer.pulse.scoid,rc,"kernel disconnect");
    } else if(buffer.pulse.code==_PULSE_CODE_UNBLOCK) {
     /* No deferred requests: only the request owner issues the terminal call.
      * A bounded diagnostic delay ends within 100 ms, also after client timeout. */
     audit("UNBLOCK",0,buffer.pulse.value.sival_int,0,"request owner resolves");
+   } else if(buffer.pulse.code==PULSE_ANOMALY) {
+    uint64_t now;if(!rt_now_ns(&now))broker_events_hint(buffer.pulse.scoid,buffer.pulse.value.sival_int,now);
+    audit("ANOMALY_HINT",0,buffer.pulse.scoid,buffer.pulse.value.sival_int,"untrusted until accepted sensor matches");
    } else audit("PULSE",0,buffer.pulse.code,buffer.pulse.value.sival_int,"no application action");
    continue;
   }
@@ -122,7 +126,9 @@ static void *server(void *arg) {
   uint64_t decision_time;
   if(rt_now_ns(&decision_time)) {finish(rcvid,EIO,NULL,0);continue;}
   flood_hdr_t header;broker_state_view_t view;
-  int status=broker_security_snapshot(&application_state,&source_tokens,&buffer,sizeof(buffer),info.msglen,info.srcmsglen,decision_time,(size_t)info.dstmsglen,&header,&view);
+  struct sigevent event;memcpy(&event,buffer.bytes+sizeof(flood_hdr_t),sizeof(event));
+  broker_event_context_t event_context={info.scoid,rcvid,decision_time,&event};
+  int status=broker_security_dispatch(&application_state,&source_tokens,&buffer,sizeof(buffer),info.msglen,info.srcmsglen,decision_time,(size_t)info.dstmsglen,&header,&view,broker_events_accept,&event_context);
   int n=snprintf(detail,sizeof(detail),"src=%u code=%d reason=%s pid=%ld uid=%lu peer_error=%d",header.src_id,status,broker_reject_reason(status),peer_error ? -1L:(long)peer.pid,peer_error ? 0UL:(unsigned long)peer.cred.euid,peer_error);
   if(n<0 || (size_t)n>=sizeof(detail)) {atomic_store(&worker_error,EIO);}
   audit(status>0 ? "MSG_UNSUPPORTED":status ? "MSG_REJ":"MSG_OK",header.seq,header.src_id,status,detail);
@@ -156,6 +162,8 @@ int main(int argc,char **argv) {
  name_attach_t *service=name_attach(NULL,BROKER_NAME,0);
  if(!service) {perror("name_attach");(void)tlog_shutdown();(void)broker_state_destroy(&application_state);return 1;}
  printf("BROKER_READY name=%s chid=%d mode=%d duration=%u seed=%u scenario=%s test_handshake=%d\n",BROKER_NAME,service->chid,o.mode,o.duration,o.seed,o.scenario,o.test_handshake);fflush(stdout);
+ int event_error=broker_events_init();
+ if(event_error) {fprintf(stderr,"event init error=%d\n",event_error);name_detach(service,0);tlog_shutdown();broker_state_destroy(&application_state);return 1;}
  worker_args_t args[2];pthread_t threads[2];unsigned created=0;
  pthread_attr_t attributes;int attr_ready=0;
  int create_error=pthread_attr_init(&attributes);if(!create_error) attr_ready=1;
@@ -183,6 +191,7 @@ int main(int argc,char **argv) {
  printf("BROKER_POOL created=%u handled0=%u handled1=%u max_active=%u\n",created,atomic_load(&handled[0]),atomic_load(&handled[1]),atomic_load(&max_active));
  if(atomic_load(&worker_error) || atomic_load(&terminal_failures)) result=1;
  printf("BROKER_COUNTS replies=%u errors=%u terminal_failures=%u log_drops=%u\n",atomic_load(&replies),atomic_load(&transport_errors),atomic_load(&terminal_failures),atomic_load(&log_drops));
+ if(broker_events_shutdown()) result=1;
  if(name_detach(service,0)==-1) {perror("name_detach");result=1;}
  broker_state_view_t final={0};
  if(broker_state_read(&application_state,&final)) result=1;
