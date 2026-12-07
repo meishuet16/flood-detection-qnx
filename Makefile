@@ -17,7 +17,7 @@ TELEMETRY := telemetry/telemetry.c telemetry/bridge.c telemetry/harness.c
 REQUIRED := $(SENSOR) $(BROKER) $(TELEMETRY) sensor_node/shared_state.h sensor_node/watchdog.h
 MISSING := $(filter-out $(wildcard $(REQUIRED)),$(REQUIRED))
 TOKEN_DEFS = -DFLOOD_TOKEN_SENSOR=$(FLOOD_TOKEN_SENSOR) -DFLOOD_TOKEN_ACTUATOR=$(FLOOD_TOKEN_ACTUATOR) -DFLOOD_TOKEN_TELEMETRY=$(FLOOD_TOKEN_TELEMETRY) -DFLOOD_TOKEN_HARNESS=$(FLOOD_TOKEN_HARNESS) -DP1_SENSOR_TOKEN_VALUE=$(FLOOD_TOKEN_SENSOR)
-TEST_NAMES := test_abi test_cfg test_crc test_rt test_log test_sensor_logic test_ringbuf
+TEST_NAMES := test_abi test_cfg test_crc test_rt test_log test_sensor_logic test_ringbuf test_headers_1 test_headers_2 test_headers_3 test_headers_4
 TEST_BINS := $(addprefix $(OUT)/,$(TEST_NAMES))
 .PHONY: all check-production common-tests test clean baseline resolution pi_only
 all: check-production
@@ -99,3 +99,6 @@ $(OUT)/ipc_smoke_client: broker/tests/ipc_smoke_client.c broker/test_protocol.h 
 .PHONY: test-broker
 test-broker: broker-basic broker-client
 	$(PYTHON) broker/tests/run_broker_tests.py
+
+$(OUT)/test_headers_%: broker/tests/test_headers.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -DHEADER_ORDER=$* broker/tests/test_headers.c -o $@
