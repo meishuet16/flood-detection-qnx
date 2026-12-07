@@ -23,3 +23,9 @@ No new GUI screenshot was captured. Consult Phase 0 text evidence for VM setting
 See P3_HANDOFF.md and P3_TRACEABILITY.md for incomplete production acceptance and pending protocol decisions. Diagnostic broker tests do not establish full security, telemetry or subscription acceptance. A read-only snapshot of origin/p2-actuator c37cbfc compiled with current common headers and completed a short broker-absent QNX flash run. Raw evidence is under build/p3-verification/phase7. Member branches and sources were not modified. Full make all and L3 remain blocked by missing production integration dependencies.
 
 P2 supplement regression now runs 11 common/header tests, including all 28 section-3.3 constants and four header include combinations. Shared pulse definitions remain authoritative in flood_msg.h. Refer to P3_CONFIGURATION_CHECKLIST.md and INTEGRATION_CONTRACTS.md for CP-A trial/latency semantics and pending P1/P4 responsibilities.
+
+## P2 supplement compatibility
+
+The 28 section-3.3 constants and four shared-header include cases are covered by 11 independent common/header tests. See P3_CONFIGURATION_CHECKLIST.md and INTEGRATION_CONTRACTS.md for source dependencies, real QNX evidence, CP-A OUTPUT.value2 nanosecond latency, trial-number semantics and pending member responsibilities.
+
+These compatibility changes are independent of unfinished Phase 3 security code. Production make all still fails explicitly while member modules or later broker modules are missing. The P1/P2 stall check recovered functionally but recorded one deadline miss; do not describe all timing acceptance as passed.
