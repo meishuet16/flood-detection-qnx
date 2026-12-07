@@ -3,7 +3,7 @@ import run_telemetry_tests as runner
 runner.E=ROOT/'build/p3-verification/phase5'
 if __name__=='__main__':
  run(SSH+['mkdir -p /tmp/p3-disconnect'],'disconnect-prepare.txt')
- for n in ('ipc_security_broker','event_test_client','ipc_smoke_client'):run(SCP+[str(ROOT/'build/common-v1'/n),SSH[-1]+':/tmp/p3-disconnect/'+n],n+'-disconnect-transfer.txt')
+ for n in ('test_client','ipc_security_broker','event_test_client','ipc_smoke_client'):run(SCP+[str(ROOT/'build/common-v1'/n),SSH[-1]+':/tmp/p3-disconnect/'+n],n+'-disconnect-transfer.txt')
  out=run(SSH+["""set -e
 chmod 700 /tmp/p3-disconnect/*
 export FLOOD_TOKEN_TELEMETRY=0x735433
@@ -11,7 +11,7 @@ export FLOOD_TOKEN_TELEMETRY=0x735433
 s=0
 trap 'test $s -eq 0 || kill -TERM $s 2>/dev/null || true; kill -TERM $p 2>/dev/null || true' EXIT
 sleep 1
-/tmp/p3-disconnect/event_test_client hold >/tmp/p3-held-subscriber.out 2>&1 & s=$!
+/tmp/p3-disconnect/test_client subscriber-hold >/tmp/p3-held-subscriber.out 2>&1 & s=$!
 sleep 1
 cat /tmp/p3-held-subscriber.out
 kill -KILL $s

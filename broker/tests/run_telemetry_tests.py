@@ -10,14 +10,14 @@ def run(args,name):
  return out
 if __name__=='__main__':
  run(SSH+['mkdir -p /tmp/p3-telemetry'],'prepare.txt')
- for n in ('ipc_security_broker','telemetry_test_client'):run(SCP+[str(ROOT/'build/common-v1'/n),SSH[-1]+':/tmp/p3-telemetry/'+n],n+'.txt')
+ for n in ('test_client','ipc_security_broker','telemetry_test_client'):run(SCP+[str(ROOT/'build/common-v1'/n),SSH[-1]+':/tmp/p3-telemetry/'+n],n+'.txt')
  out=run(SSH+["""set -e
 chmod 700 /tmp/p3-telemetry/*
 export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_TELEMETRY=0x735433
 /tmp/p3-telemetry/ipc_security_broker --duration=4 --log=/tmp/p3-telemetry-log >/tmp/p3-telemetry.out 2>&1 & p=$!
 trap 'kill -TERM $p 2>/dev/null || true' EXIT
 sleep 1
-/tmp/p3-telemetry/telemetry_test_client
+/tmp/p3-telemetry/test_client telemetry
 wait $p
 trap - EXIT
 cat /tmp/p3-telemetry.out

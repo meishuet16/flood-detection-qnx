@@ -20,7 +20,7 @@ def run(args,name):
 def main():
  EVIDENCE.mkdir(parents=True,exist_ok=True)
  run(SSH+["mkdir -p /tmp/p3-security"],"prepare-security.txt")
- for name in ("ipc_security_broker","security_client","test_validate","test_state","test_content","test_policy"):
+ for name in ("test_client","ipc_security_broker","security_client","test_validate","test_state","test_content","test_policy"):
   run(SCP+[str(ROOT/"build/common-v1"/name),f"{TARGET}:/tmp/p3-security/{name}"],name+"-transfer.txt")
  script="""
 set -e
@@ -34,7 +34,7 @@ export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432 FLOOD_TOKEN_TEL
 /tmp/p3-security/ipc_security_broker --duration=4 --log=/tmp/p3-security-log >/tmp/p3-security.out 2>&1 & p=$!
 trap 'kill -TERM $p 2>/dev/null || true' EXIT
 sleep 1
-/tmp/p3-security/security_client
+/tmp/p3-security/test_client security
 wait $p
 trap - EXIT
 cat /tmp/p3-security.out
@@ -62,7 +62,7 @@ export FLOOD_TOKEN_SENSOR=0x735431
 /tmp/p3-security/ipc_security_broker --duration=4 --log=/tmp/p3-concurrent-log >/tmp/p3-concurrent.out 2>&1 & p=$!
 trap 'kill -TERM $p 2>/dev/null || true' EXIT
 sleep 1
-/tmp/p3-security/security_client concurrent
+/tmp/p3-security/test_client concurrent
 wait $p
 trap - EXIT
 cat /tmp/p3-concurrent.out

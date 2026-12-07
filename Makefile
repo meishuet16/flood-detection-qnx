@@ -145,3 +145,11 @@ test-recovery: broker-basic $(OUT)/recovery_test_client
 	$(PYTHON) broker/tests/run_recovery_tests.py
 $(OUT)/recovery_test_client: broker/tests/recovery_client.c broker/test_protocol.h common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker broker/tests/recovery_client.c common/rt_util.c -o $@
+
+.PHONY: p3-test-client
+p3-test-client: $(OUT)/test_client
+$(OUT)/test_client: broker/test_client.c | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) $< -o $@
+# Actual QNX P3 acceptance is part of make test, not a host-only mock.
+test: test-security test-telemetry test-events test-recovery test-broker
+test-security test-telemetry test-events test-recovery: p3-test-client

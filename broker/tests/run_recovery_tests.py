@@ -3,13 +3,13 @@ import run_telemetry_tests as runner
 runner.E=ROOT/'build/p3-verification/phase5'
 if __name__=='__main__':
  run(SSH+['mkdir -p /tmp/p3-recovery'],'recovery-prepare.txt')
- for n in ('ipc_security_broker','recovery_test_client'):run(SCP+[str(ROOT/'build/common-v1'/n),SSH[-1]+':/tmp/p3-recovery/'+n],n+'-recovery-transfer.txt')
+ for n in ('test_client','ipc_security_broker','recovery_test_client'):run(SCP+[str(ROOT/'build/common-v1'/n),SSH[-1]+':/tmp/p3-recovery/'+n],n+'-recovery-transfer.txt')
  out=run(SSH+["""set -e
 chmod 700 /tmp/p3-recovery/*
 /tmp/p3-recovery/ipc_security_broker --test-handshake --duration=3 --log=/tmp/p3-recovery-log >/tmp/p3-recovery.out 2>&1 & p=$!
 trap 'kill -TERM $p 2>/dev/null || true' EXIT
 sleep 1
-/tmp/p3-recovery/recovery_test_client
+/tmp/p3-recovery/test_client timeout
 wait $p
 trap - EXIT
 cat /tmp/p3-recovery.out
@@ -21,7 +21,7 @@ cat /tmp/p3-recovery.out
 /tmp/p3-recovery/ipc_security_broker --test-handshake --duration=1 --log=/tmp/p3-restart1 >/tmp/p3-restart1.out 2>&1 & p=$!
 c=0
 trap 'test $c -eq 0 || kill -TERM $c 2>/dev/null || true; kill -TERM $p 2>/dev/null || true' EXIT
-/tmp/p3-recovery/recovery_test_client reconnect >/tmp/p3-reconnect.out 2>&1 & c=$!
+/tmp/p3-recovery/test_client reconnect >/tmp/p3-reconnect.out 2>&1 & c=$!
 wait $p
 /tmp/p3-recovery/ipc_security_broker --test-handshake --duration=5 --log=/tmp/p3-restart2 >/tmp/p3-restart2.out 2>&1 & p=$!
 wait $c
@@ -38,7 +38,7 @@ cat /tmp/p3-restart2.out
 c=0
 trap 'test $c -eq 0 || kill -TERM $c 2>/dev/null || true; kill -TERM $p 2>/dev/null || true' EXIT
 sleep 1
-/tmp/p3-recovery/recovery_test_client pending >/tmp/p3-pending-client.out 2>&1 & c=$!
+/tmp/p3-recovery/test_client pending >/tmp/p3-pending-client.out 2>&1 & c=$!
 sleep 1
 kill -TERM $p
 wait $p
