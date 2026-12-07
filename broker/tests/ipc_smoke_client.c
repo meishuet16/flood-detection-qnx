@@ -37,7 +37,8 @@ int main(int argc,char **argv) {
  printf("HANDSHAKE worker=%d policy=%d actual_priority=%d client_priority=%d\n",reply.worker,reply.policy,reply.priority,priority);
  uint16_t connect=_IO_CONNECT;
  assert(send_bounded(co,&connect,sizeof(connect),NULL,0)==0);
- assert(send_bounded(co,&request,0,&reply,sizeof(reply))==-1 && errno==EBADMSG);
+ flood_reply_t short_reply;
+ assert(send_bounded(co,&request,0,&short_reply,sizeof(short_reply))==0 && short_reply.status==E_LEN);
  assert(send_bounded(co,&request,sizeof(request)-1,&reply,sizeof(reply))==-1 && errno==EBADMSG);
  request.version=2;
  assert(send_bounded(co,&request,sizeof(request),&reply,sizeof(reply))==-1 && errno==EINVAL);
@@ -46,15 +47,15 @@ int main(int argc,char **argv) {
  request.delay_ms=0;
  assert(send_bounded(co,&request,sizeof(request),&reply,1)==-1 && errno==EMSGSIZE);
  unsigned char short_msg=0;
- assert(send_bounded(co,&short_msg,1,&reply,sizeof(reply))==-1 && errno==EBADMSG);
+ assert(send_bounded(co,&short_msg,1,&short_reply,sizeof(short_reply))==0 && short_reply.status==E_LEN);
  unsigned char oversized[300]={0};memcpy(oversized,&request,sizeof(request));
  assert(send_bounded(co,oversized,sizeof(oversized),&reply,sizeof(reply))==-1 && errno==EMSGSIZE);
- uint16_t unknown=_IO_MAX+0x102;
+ uint16_t unknown=_IO_READ;
  assert(send_bounded(co,&unknown,sizeof(unknown),&reply,sizeof(reply))==-1 && errno==ENOSYS);
  flood_sensor_msg_t sensor={0};sensor.h.type=FLOOD_MSG_TYPE;
  flood_reply_t rejected;
- assert(send_bounded(co,&sensor,sizeof(sensor),&rejected,sizeof(rejected))==0 && rejected.status==E_POLICY);
+ assert(send_bounded(co,&sensor,sizeof(sensor),&rejected,sizeof(rejected))==0 && rejected.status==E_VERSION);
  assert(MsgSendPulse(co,priority,PULSE_ANOMALY,2600)==0);
  assert(name_close(co)==0);
- puts("PASS native IPC handshake, short/oversized/unknown errors, unsupported sensor rejection and pulse");return 0;
+ puts("PASS native IPC handshake, short/oversized/unknown errors, unversioned sensor rejection and pulse");return 0;
 }

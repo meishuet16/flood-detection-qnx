@@ -1,7 +1,9 @@
 #ifndef FLOOD_TLOG_H
 #define FLOOD_TLOG_H
 #include <stdint.h>
+#ifndef TLOG_CAPACITY
 #define TLOG_CAPACITY 256u
+#endif
 /* One logger per process. Serialize init/shutdown in the owning main thread.
  * All producers must be joined before shutdown. Never call while holding
  * application-state locks. Overlong strings fail with -EMSGSIZE (no truncation).

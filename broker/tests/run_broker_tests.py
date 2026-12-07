@@ -55,8 +55,8 @@ test ! -e /dev/name/local/flood_broker
     assert "max_active=2" in output and "terminal_failures=0" in output
     assert "created=2" in output and "BROKER_STOP result=0" in output
     counts = re.search(r"replies=(\d+) errors=(\d+) terminal_failures", output)
-    # 200 stress handshakes + 2*(handshake + explicit CONNECT + rejected sensor).
-    assert counts and tuple(map(int, counts.groups())) == (206, 16)
+    # 200 stress + 2*(handshake, CONNECT, rejected sensor, zero/short app rejection).
+    assert counts and tuple(map(int, counts.groups())) == (210, 12)
     run(SCP + [TARGET + ":/tmp/p3-phase2-accept/broker.csv", str(EVIDENCE / "broker.csv")], "csv-scp.txt")
     with (EVIDENCE / "broker.csv").open(newline="") as stream:
         rows = list(csv.DictReader(stream))

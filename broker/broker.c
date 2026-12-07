@@ -1,8 +1,9 @@
-/* Phase 2 service lifecycle; application security arrives in a later phase. */
+/* Native broker sensor-path security; telemetry/subscription ABI is pending. */
 #include "flood_cfg.h"
 #include "rt_util.h"
 #include "tlog.h"
 #include "test_protocol.h"
+#include "policy.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <unistd.h>
@@ -52,6 +53,8 @@ typedef struct {int chid,id,allow_test;} worker_args_t;
 static _Atomic int stopping,worker_error;
 static _Atomic unsigned replies,transport_errors,terminal_failures,log_drops;
 static _Atomic unsigned active_requests,max_active,handled[2];
+static broker_state_t application_state;
+static broker_tokens_t source_tokens;
 static void audit(const char *event,uint32_t seq,int64_t a,int64_t b,const char *note) {
  int e=tlog_emit("server",event,seq,a,b,note);
  if(e) atomic_fetch_add(&log_drops,1);
@@ -93,14 +96,18 @@ static void *server(void *arg) {
   atomic_fetch_add(&handled[w->id],1);
   int received_policy=0,received_priority=0;
   int scheduling_error=rt_get_sched(&received_policy,&received_priority);
-  char detail[100];
-  int formatted=snprintf(detail,sizeof(detail),"worker=%d rcvid=%lld policy=%d priority=%d",w->id,(long long)rcvid,received_policy,received_priority);
-  if(formatted<0 || scheduling_error) {finish(rcvid,EIO,NULL,0);atomic_store(&worker_error,EIO);continue;}
-  audit("MSG_RX",0,info.msglen,info.srcmsglen,detail);
-  if(info.msglen<(int)sizeof(uint16_t)) {finish(rcvid,EBADMSG,NULL,0);continue;}
-  if(buffer.type==_IO_CONNECT) {finish(rcvid,0,NULL,0);continue;}
-  if(info.srcmsglen>(ssize_t)sizeof(buffer)) {finish(rcvid,EMSGSIZE,NULL,0);continue;}
-  if(buffer.type==P3_TEST_TYPE && w->allow_test) {
+  struct _client_info peer;memset(&peer,0,sizeof(peer));
+  int peer_error=ConnectClientInfo(info.scoid,&peer,0)==-1 ? errno:0;
+  flood_hdr_t audit_header={0};
+  if(info.msglen>=(ssize_t)sizeof(audit_header)) memcpy(&audit_header,&buffer,sizeof(audit_header));
+  char detail[160];
+  int formatted=snprintf(detail,sizeof(detail),"worker=%d rcvid=%lld policy=%d priority=%d src=%u pid=%ld uid=%lu peer_error=%d",w->id,(long long)rcvid,received_policy,received_priority,audit_header.src_id,peer_error ? -1L:(long)peer.pid,peer_error ? 0UL:(unsigned long)peer.cred.euid,peer_error);
+  if(formatted<0 || (size_t)formatted>=sizeof(detail) || scheduling_error) {finish(rcvid,EIO,NULL,0);atomic_store(&worker_error,EIO);continue;}
+  audit("MSG_RX",audit_header.seq,info.msglen,info.srcmsglen,detail);
+  if(info.msglen>=(ssize_t)sizeof(uint16_t) && buffer.type==_IO_CONNECT) {finish(rcvid,0,NULL,0);continue;}
+  if(info.msglen>=(ssize_t)sizeof(uint16_t) && buffer.type==P3_TEST_TYPE) {
+   if(!w->allow_test) {finish(rcvid,ENOSYS,NULL,0);continue;}
+   if(info.srcmsglen>(ssize_t)sizeof(buffer)) {finish(rcvid,EMSGSIZE,NULL,0);continue;}
    if(info.srcmsglen!=sizeof(p3_test_request_t) || info.msglen!=sizeof(p3_test_request_t)) {finish(rcvid,EBADMSG,NULL,0);continue;}
    p3_test_request_t request;memcpy(&request,&buffer,sizeof(request));
    if(request.version!=P3_TEST_VERSION || request.delay_ms>P3_TEST_MAX_DELAY_MS) {finish(rcvid,EINVAL,NULL,0);continue;}
@@ -110,23 +117,34 @@ static void *server(void *arg) {
    if(request.delay_ms) {struct timespec delay={0,(long)request.delay_ms*1000000L};while(nanosleep(&delay,&delay)==-1) {if(errno!=EINTR) {atomic_store(&worker_error,errno);break;}}}
    finish(rcvid,0,&reply,sizeof(reply));continue;
   }
-  if(buffer.type==FLOOD_MSG_TYPE) {
-   if(info.dstmsglen<(ssize_t)sizeof(flood_reply_t)) {finish(rcvid,EMSGSIZE,NULL,0);continue;}
-   flood_reply_t reply={.status=E_POLICY,.seq_ack=0};
-   finish(rcvid,0,&reply,sizeof(reply)); /* unsupported, NOT validated */
-  } else finish(rcvid,ENOSYS,NULL,0);
+  if(info.msglen>=(ssize_t)sizeof(uint16_t) && buffer.type<=_IO_MAX) {finish(rcvid,ENOSYS,NULL,0);continue;}
+  if(info.dstmsglen<(ssize_t)sizeof(flood_reply_t)) {finish(rcvid,EMSGSIZE,NULL,0);continue;}
+  uint64_t decision_time;
+  if(rt_now_ns(&decision_time)) {finish(rcvid,EIO,NULL,0);continue;}
+  flood_hdr_t header;
+  int status=broker_security_process(&application_state,&source_tokens,&buffer,sizeof(buffer),info.msglen,info.srcmsglen,decision_time,&header);
+  int n=snprintf(detail,sizeof(detail),"src=%u code=%d reason=%s pid=%ld uid=%lu peer_error=%d",header.src_id,status,broker_reject_reason(status),peer_error ? -1L:(long)peer.pid,peer_error ? 0UL:(unsigned long)peer.cred.euid,peer_error);
+  if(n<0 || (size_t)n>=sizeof(detail)) {atomic_store(&worker_error,EIO);}
+  audit(status>0 ? "MSG_UNSUPPORTED":status ? "MSG_REJ":"MSG_OK",header.seq,header.src_id,status,detail);
+  if(status>0) finish(rcvid,status,NULL,0);
+  else {flood_reply_t reply={.status=status,.seq_ack=status ? 0:header.seq};finish(rcvid,0,&reply,sizeof(reply));}
+
  }
  return NULL;
 }
 int main(int argc,char **argv) {
  broker_options_t o;
  if(options(argc,argv,&o)) {fprintf(stderr,"Invalid broker arguments\n");return 2;}
+ int init_error=broker_tokens_load(&source_tokens);
+ if(init_error) {fprintf(stderr,"Invalid demonstration-token configuration\n");return 2;}
+ init_error=broker_state_init(&application_state);
+ if(init_error) {fprintf(stderr,"state init error=%d\n",init_error);return 1;}
  struct sigaction action;memset(&action,0,sizeof(action));action.sa_handler=stop_signal;
- if(sigemptyset(&action.sa_mask)==-1 || sigaction(SIGTERM,&action,NULL)==-1 || sigaction(SIGINT,&action,NULL)==-1) {perror("sigaction");return 1;}
- if(mkdir(o.log_dir,0700)==-1 && errno!=EEXIST) {perror("mkdir log");return 1;}
- int e=tlog_init(o.log_dir,"broker");if(e) {fprintf(stderr,"tlog_init=%d\n",e);return 1;}
+ if(sigemptyset(&action.sa_mask)==-1 || sigaction(SIGTERM,&action,NULL)==-1 || sigaction(SIGINT,&action,NULL)==-1) {perror("sigaction");(void)broker_state_destroy(&application_state);return 1;}
+ if(mkdir(o.log_dir,0700)==-1 && errno!=EEXIST) {perror("mkdir log");(void)broker_state_destroy(&application_state);return 1;}
+ int e=tlog_init(o.log_dir,"broker");if(e) {fprintf(stderr,"tlog_init=%d\n",e);(void)broker_state_destroy(&application_state);return 1;}
  name_attach_t *service=name_attach(NULL,BROKER_NAME,0);
- if(!service) {perror("name_attach");(void)tlog_shutdown();return 1;}
+ if(!service) {perror("name_attach");(void)tlog_shutdown();(void)broker_state_destroy(&application_state);return 1;}
  printf("BROKER_READY name=%s chid=%d mode=%d duration=%u seed=%u scenario=%s test_handshake=%d\n",BROKER_NAME,service->chid,o.mode,o.duration,o.seed,o.scenario,o.test_handshake);fflush(stdout);
  worker_args_t args[2];pthread_t threads[2];unsigned created=0;
  pthread_attr_t attributes;int attr_ready=0;
@@ -156,6 +174,13 @@ int main(int argc,char **argv) {
  if(atomic_load(&worker_error) || atomic_load(&terminal_failures)) result=1;
  printf("BROKER_COUNTS replies=%u errors=%u terminal_failures=%u log_drops=%u\n",atomic_load(&replies),atomic_load(&transport_errors),atomic_load(&terminal_failures),atomic_load(&log_drops));
  if(name_detach(service,0)==-1) {perror("name_detach");result=1;}
+ broker_state_view_t final={0};
+ if(broker_state_read(&application_state,&final)) result=1;
+ else printf("SECURITY_STATE accepted=%llu rejected=%llu duplicate=%llu old=%llu latest_seq=%u latest_level=%d high_sensor=%u\n",(unsigned long long)final.accepted,(unsigned long long)final.rejected,(unsigned long long)final.duplicates,(unsigned long long)final.out_of_order,final.latest.seq,final.latest.level_mm,final.high_seq[0]);
+ printf("SECURITY_REJECT_COUNTS");
+ for(unsigned i=0;i<8;++i) printf(" code%u=%llu",i+1,(unsigned long long)final.reject_code[i]);
+ printf("\n");
+ if(broker_state_destroy(&application_state)) result=1;
  if(tlog_shutdown()) result=1;
  printf("BROKER_STOP result=%d\n",result);return result;
 }
