@@ -1,6 +1,6 @@
 # P3 registered events and P1 anomaly correlation
 
-Status: requester-approved P1/P3 integration on the main merge candidate; P4 production-client adoption remains pending. This is native QNX 8.0 x86_64 IPC.
+Status: requester-approved P1/P3 compatibility behavior is implemented and tested on the p3-broker candidate; P4 production-client adoption remains pending. This is native QNX 8.0 x86_64 IPC.
 
 ## Subscription ABI and delivery
 

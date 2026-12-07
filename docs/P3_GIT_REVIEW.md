@@ -1,7 +1,26 @@
-# P3 final Git review
+# P3 Final Git Review
 
-Review base is Phase2 published main331124f. At the completed Phase7 head, 19 non-merge P3 commits exist after that base, all with [P3] subjects and the existing author Loh Su Ting <lohsuting@graduate.utm.my>. No AI co-author trailers were added. Source scope is broker/, additive common headers, Makefile/test configuration and docs. No sensor_node/, telemetry/ or host/ production source was modified by P3. No generated binaries, .kev, credentials or Python caches are tracked.
+Review date: 8 December 2026. Project branch for this work: p3-broker. This review does not authorize publishing to main.
 
-Working development branch is p3-broker. Verified phase merges are ordinary merges with post-merge QNX regression, followed by normal pushes of main and synchronization back to p3-broker. No force push, history rewrite, PR or automatic merge of P2/member branches is used. The earlier selective P2 compatibility publication is retained in history; unfinished phases were not included in that selective publication.
+## Identity and commit history
 
-The final phase added isolated available-member integration tests and setup/contract/evidence/report/demo documentation. Full L3 blockers are explicit in P3_INTEGRATION_RESULTS.md. Pre-publication details are saved at build/p3-verification/phase7/pre-publication-git-review.json; final status and remote main/p3-broker refs are both 17a2fc18d0d621b044480727e19c548468d22610. All19 non-merge P3 commits use the configured Loh Su Ting author/committer; an exact local audit is in build/p3-verification/phase7/identity-audit.json and identity-audit.tsv. Use git status, git diff main, git log and git log --format=full to inspect the actual resulting history.
+Repository-local and effective Git identity are both Loh Su Ting <lohsuting@graduate.utm.my>. The P3 commits reviewed for this final candidate have the same author and committer identity. No AI Co-authored-by trailers or AI collaborator commits were added. Other members' commit identities were not changed.
+
+The final tested P3 implementation candidate is c7c89a7989e05888c9d3fc278ee54780547ba083, which synchronizes origin/main 61bdc81 after PR #3. The P3 implementation source remains 484570013ac9f330c810b725771d80d7d13dd15b. The four final functional commits in this pass were:
+
+- 5d82310 — [P3] fix: complete broker requests when timing clocks fail
+- aacb19a — [P3] tools: add standalone telemetry and event monitor
+- 2287e29 — [P3] fix: assert every telemetry response field offset
+- 4845700 — [P3] test: verify P1 range faults are rejected by broker
+
+The final documentation update is a separate [P3] commit. Its resulting full SHA and remote p3-broker ref are recorded in the standalone P3_TEAM_HANDOFF.md.
+
+## Change scope
+
+The P3 branch changes the shared Makefile, broker/, P3-owned broker tests, common/flood_msg.h, and technical documentation. No P1, P2 or P4 production source files were modified. P2 production source was merged into main by PR #3 and synchronized unchanged to p3-broker; the integration runner tested the exact P2 source blobs in an isolated workspace. No generated QNX binaries, raw traces, private keys, SSH configuration or production token values are tracked.
+
+The repository diff was checked for whitespace errors. P3-owned changes are committed on p3-broker only. No commit is made directly to main, no merge into main is performed, and no force push or history rewrite is used.
+
+## Remote and branch handling
+
+The final publication target is origin/p3-broker. The final remote SHA and push verification are documented in the standalone handoff package. origin/main was inspected before publication and remains outside the authorized change scope. PR #3 (P2) and PR #4 (P4) are both merged into main. P3 synchronized the main merge but did not merge either PR itself.

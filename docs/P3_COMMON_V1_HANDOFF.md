@@ -1,5 +1,7 @@
 # Common v1 handoff — Phase 1
 
+> Historical Phase 1 snapshot. The frozen common ABI notes remain useful; later status and contracts below have moved on. The current telemetry/event contracts are in P3_TELEMETRY_INTERFACE.md, P3_EVENT_INTERFACE.md and INTEGRATION_CONTRACTS.md. P4 source is on main, P2 was merged by PR #3 and QNX-tested with P3, and the final P3 status is in P3_HANDOFF.md.
+
 ## Delivered scope
 
 Frozen section-3.2 QNX x86_64 message layouts, reject codes and pulses; section-3.3 priorities/periods/thresholds/modes; reflected CRC-32/ISO-HDLC; real-time helpers; asynchronous CSV logger; independent tests and top-level build targets. No broker server is implemented in this phase.
@@ -20,14 +22,14 @@ All struct sizes and every field offset are asserted at compile time: header 32,
 | P1 p1_uplink_adapter.h / P1_SENSOR_TOKEN_VALUE | Makefile maps from FLOOD_TOKEN_SENSOR for production. Historical fake-broker token is not approved. See P3_TOKEN_CONFIGURATION.md. |
 | P1 p1_runtime.c / p1_thread_startup | Later map runmask to rt_pin_cpu and self-check to rt_print_self, but convert negative errno to P1's positive runtime_error convention and preserve p1_runtime_fail behavior. Keep explicit sampler pulse priority in sampler.c. |
 | P1 p1_log.c/.h and main.c lifecycle | Later map emit/emit_at to tlog with the identical CSV fields and original logical timestamps. Preserve low-priority writer and drop reporting; avoid running two writers against the same file. P1's existing API remains untouched. |
-| P2 sources on p2-actuator | Integrate shared_state, actuator, watchdog and cpa_test through team review. They are not on this branch. flood_cfg includes flood_msg so P1 anomaly code sees the single pulse definitions. |
-| P4 telemetry | Snapshot/statistics/subscription C layouts remain proposals, not frozen exports. Review P3_INTERFACE_PROPOSAL.md before implementation. |
+| P2 safety sources | PR #3 has merged shared_state, actuator, watchdog and cpa_test into main. Their source revision b56aa9e was tested unchanged with P1/P3 on QNX. flood_cfg includes flood_msg so P1 anomaly code sees the single pulse definitions. |
+| P4 telemetry | P3 implemented the additive snapshot/statistics/subscription interfaces approved as its baseline. P4 client adoption remains pending; use P3_TELEMETRY_INTERFACE.md, P3_EVENT_INTERFACE.md and INTEGRATION_CONTRACTS.md for current declarations and test evidence. |
 
-## Token and interface decisions
+The common header ships no approved production token values. The production Makefile requires four nonzero FLOOD_TOKEN_* values supplied through private group configuration and maps FLOOD_TOKEN_SENSOR to P1_SENSOR_TOKEN_VALUE. Test values are disposable fixtures only.
 
-The common header intentionally ships no approved token values. Set four nonzero uint32 FLOOD_TOKEN_* values consistently outside Git after group agreement. Only the independent CRC test defines P1_SENSOR_TOKEN_VALUE=0x735431 as an explicit test fixture; it is not a production token. This test uses real frozen headers and the unmodified real P1 adapter, not a fake broker.
+The original header, sensor record, sensor message and ordinary ACK remain frozen at 32, 32, 64 and 8 bytes. The additive 176-byte telemetry reply and 64-byte subscription ABI are implemented by P3 and described in P3_TELEMETRY_INTERFACE.md and P3_EVENT_INTERFACE.md. The requester approved them for the P3 baseline; actual P4 production adoption remains pending.
 
-Telemetry reply/statistics/subscription ABI still needs group confirmation, as do reconnect anti-replay lifetime and peer/source identity policy. No extra wire structures were silently added. These open decisions do not block using the frozen sensor/common infrastructure.
+Replay high-water state is source-wide and retained across ordinary disconnect/reconnect. It is in memory only and resets with the broker process. A sender reset to sequence 1 requires a coordinated broker restart in this prototype. See INTEGRATION_CONTRACTS.md for the complete current contract and P1/P4 owner actions.
 
 ## Verification and requirements coverage
 
@@ -41,7 +43,9 @@ Coverage: shared requirements 3.2/3.3/3.4 infrastructure, P3's common-v1 portion
 
 ## Commits and next steps
 
-The first five milestones are 3ebccd1 (ABI), 2940e84 (configuration), c4f9c88 (CRC), 539f634 (RT utilities), 2d02609 (logger). The sixth commit adds the build/test workflow and this handoff; use git log for its final hash. The final workflow override authorizes phase-level pushes and merges into main after acceptance and regression tests. No PR is required. Never bypass branch protection or force-push. Continue development on p3-broker after publication. Necessary member-side compatibility changes require minimal edits, regression checks and documentation in INTEGRATION_CONTRACTS.md.
+The Phase 1 milestone hashes and test results above are historical. The current P3 work is on p3-broker and is published only to that branch for this final handoff. The current final commit SHA and Git review are recorded in the final P3_TEAM_HANDOFF.md. Do not merge or push P3 changes to main without a separate explicit authorization. Do not rewrite history or add AI co-author trailers.
+
+The current P3 branch was tested on actual QNX 8.0; see P3_TRACEABILITY.md, P3_TIMING_VERIFICATION.md and P3_INTEGRATION_RESULTS.md. Remaining Mode C and L3/L4 work belongs to the group integration plan and the member owners listed in P3_TEAM_HANDOFF.md.
 
 ## AI assistance record
 

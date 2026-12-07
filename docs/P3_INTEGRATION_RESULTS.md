@@ -1,54 +1,54 @@
 # Available-Member Integration Results
 
-Audit: 2026-12-08. This records actual source availability, native QNX runs and remaining production integration blockers. P3 was not permitted to merge or push main. Future P3 publication is restricted to p3-broker by the user's current instruction.
+Audit date: 8 December 2026. This document distinguishes P3 verification from full production L3/L4 acceptance.
 
-## Source snapshot and ownership
+## Exact source revisions
 
-| Component | Tested source | Scope |
+| Component | Tested revision | Use |
 |---|---|---|
-| P1 | origin/main d06ecb52b0be7337402fdabb09d28fad1bd533e1; P1 source blobs match the tested candidate. The newer origin/p1-sensor ebdff3a differs from main only in P1 handoff/traceability documentation. | Real sensor-node source, including sequence-correlated anomaly marker |
-| P2 | origin/p2-actuator b56aa9ecc723b70fa64680cda55c6dfbb4481f14 | Six P2-owned files overlaid unchanged in an isolated worktree |
-| P3 | Candidate cf4f56eec6bbfc71cb31c1adf85c32e07b815f01 for the saved integration run; production P3 runtime files are unchanged in the later test-only MsgReply-failure test commit | Broker and P3-owned probes |
-| P4 | origin/p4-telemetry 7ff2e633fa2d911acc19739f87bdbade93fdfd31; its source files are now also present on main through PR #4 | Inventory, compatibility review and production build only; no complete QNX production P4 run |
+| P1 | origin/main 61bdc8148def24e998d05b8c43247bee226daf2d (includes the unchanged P1 source and P2 merged by PR #3); origin/p1-sensor ebdff3a27b964de8e26f81e94eed3a36f7ee566b has documentation-only updates relative to the tested P1 files | Actual sensor_node and uplink |
+| P2 | origin/main PR #3 merge; source commit b56aa9ecc723b70fa64680cda55c6dfbb4481f14 | Production safety files tested unchanged in an isolated QNX integration workspace |
+| P3 | c7c89a7989e05888c9d3fc278ee54780547ba083 | Broker and P3 test/diagnostic clients; P3 source code unchanged since 4845700 |
+| P4 | origin/p4-telemetry 7ff2e633fa2d911acc19739f87bdbade93fdfd31, merged to main by PR #4 | Build inventory and contract review; full production run did not pass |
 
-Shared-file checks found no divergent conflicts across the 39 files checked against P2 or 88 files checked against P4. No P1/P2/P4 production source file was modified. The isolated QNX integration used disposable fixture tokens, not group production credentials.
+P2 source commit b56aa9e is now merged into main through PR #3 and was tested unchanged. P3 changed no P1/P2/P4 production source.
 
-## QNX integration observations
+## Actual QNX P1/P2/P3 runs
 
-| Scenario | Actual result | Scope |
+| Scenario | Result | Interpretation |
 |---|---|---|
-| Normal resolution, 3 s | 30 samples, 30 uplink acknowledgements, 30 broker acceptances, 0 rejects/timeouts | PASS native P1-to-P3 path |
-| Flash resolution | 50 samples accepted; P3 registered subscriber received the actual 2603 mm anomaly; local CRITICAL seq 12 | PASS P1 sequence-correlated event compatibility |
-| Manual-ack flash | 50 samples; 49 uplink acceptances; the final in-flight acknowledgement was absent at shutdown; no broker rejection | Observed boundary discrepancy, retained rather than hidden |
-| Controlled CP-A smoke | 6 trials, 0 skips, priority-22 hog; maximum observed output latency 20,716 ns (20.716 us), no deadline misses | Short integration smoke only; not the required 60 s x 3 experiment |
-| CP-B baseline | 30 P1 attempts, 15 accepted, 15 out-of-order attempts; 15 actual broker E_REPLAY audit rows | PASS count distinction; P1 attempts and broker rejections are separately measured |
-| Flood-rise, 53 s | 530 samples, 530 uplink ACKs and broker acceptances, 0 rejects; required seq 1..520 had no gaps; advisory at seq 169, warning 337, critical 499 | PASS tested run; no actuator deadline misses recorded |
-| Stall-sampler | seq 20-to-21 gap 1100.172421 ms; watchdog HB_MISS to first actuator OUTPUT 0.537246 ms; DEGRADED_OUT data age 505.639543 ms against a 500 ms stale bound; heartbeats recovered | Functional recovery observed. Data age is not actuator latency; no broad deadline-safe claim |
-| P1 broker restart/reconnect | Two broker generations served the reconnecting P1 client; one disconnect, two reconnects; source sequence advanced on ordinary reconnect | PASS for tested path |
-| Replay/reset | 30 records accepted; restarting P1 against the same live broker caused 30 E_REPLAY rejections; coordinated broker restart then accepted 30 new sequence-1 records | PASS prototype volatile-ledger coordination rule |
-| Local safety without broker | Earlier unchanged P1/P2 flash run produced local CRITICAL and local actuation with broker absent | Existing evidence, not rerun in this Phase 8 snapshot |
+| Normal resolution | 30 sensor records sent, 30 uplink acknowledgements, 30 broker acceptances, zero rejects/timeouts | Native P1-to-P3 message path passed |
+| Standalone P3 monitor | Broker registered; P3 monitor connected and displayed NO DATA; seven telemetry snapshots were accepted; zero transport/rejection errors; broker and monitor exited 0 and service registration disappeared | Mode A verified without P1/P2/P4 |
+| Flash resolution | 50 P1 records accepted. P3 monitor displayed live values and received asynchronous PULSE_ANOMALY with water level 2603 mm; risk CRITICAL. After sensor stopped, monitor displayed STALE DATA after the 500 ms threshold. | Actual P1/P2/P3 telemetry/event demonstration |
+| Manual-ack flash | 49 of 50 uplink acknowledgements observed by shutdown; final in-flight acknowledgement was absent; no broker rejection | Retained as a shutdown-boundary discrepancy, not a full pass for all 50 acknowledgements |
+| Controlled CP-A smoke | Six trials, zero skips, priority-22 CPU hog; maximum observed output latency 20.716 microseconds and no deadline misses in this short smoke | Not the required full repeated L4 experiment |
+| CP-B baseline | 30 P1 attempts included 15 out-of-order attempts; broker recorded 15 actual E_REPLAY audit rejections | P1 attempts are distinct from broker rejects |
+| Flood-rise, 53 seconds | 530 sensor records, 530 uplink acknowledgements and 530 broker acceptances; required sequence prefix 1..520 had no gaps. Advisory at seq 169, warning at 337, critical at 499. | Scenario passed for the tested run; not a repeated L4 result |
+| Stall-sampler | Sample sequence 20-to-21 gap 1099.602750 ms; watchdog HB_MISS to first actuator output 0.286660 ms; DEGRADED_OUT sample age 504.428735 ms against 500 ms freshness. Heartbeat recovery observed. | Data age and actuator reaction are separate measurements; neither is a general WCET guarantee |
+| Broker restart/reconnect | Two broker generations accepted 29 and 61 records; P1 logged two reconnects and one disconnect. | Ordinary reconnect preserved the sender sequence |
+| P1 restart with live broker | 30 sequence-reset messages produced 30 E_REPLAY rejects. After coordinated broker restart, the next 30 sequence-1 records were accepted. | Confirms the documented prototype restart rule |
+| 11000 mm range fault | P1 emitted 30 samples at 11000 mm with quality flag 0x0002; broker accepted zero and recorded 30 E_RANGE. P1 local state became DEGRADED; actuator output remained local. | Actual P1 fault injection and P3 range rejection |
+| Local safety with broker absent | Earlier unchanged P1/P2 flash evidence showed local CRITICAL response and actuator behavior while broker was absent. | Historical available-member evidence; not rerun in this final cycle |
 
-The short CP-A and CP-B runs are compatibility observations, not complete statistical experiments. CP-A output latency is not broker latency. A prior P2 stall run showed 505.130803 ms under old logging that conflated data age and actuator latency. The latest P2 source logs DEGRADED_OUT data age separately; the fresh integration measurement reports 0.537246 ms from watchdog HB_MISS to first actuator output and separately reports 505.639543 ms sample age. Do not relabel either as a proven deadline or WCET.
+Evidence is under the ignored build/p3-verification/phase8/ directory, with the standalone run under phase9/. source-revisions.json identifies the exact source snapshots. These QNX records are prototypes and simulated sensor/actuator behavior, not field deployments.
 
-Evidence is under build/p3-verification/phase8/: normal-resolution-normal-qnx.txt and CSVs; flash/manual-ack scenario files; baseline; cpa-controlled; flood-rise; stall-sampler; p1-broker-restart-reconnect-qnx.txt; p1-replay-coordinated-restart-qnx.txt; and integration-inventory.json.
+## P4 build and full production boundary
 
-## Production build and dashboard status
+The P4 source and host dashboard are available on main through PR #4, but the combined QNX x86_64 production make all failed in P4-owned telemetry/telemetry.c:
 
-The production P4 files are available and P4 telemetry/dashboard sources are merged into origin/main via PR #4. In an isolated combined QNX x86_64 make all build with fixture tokens, source files were present and the host dashboard existed, but make all failed in P4-owned telemetry/telemetry.c:
+- AF_INET was undeclared in parse_options (line 112 of the tested source).
+- risk_from_level was defined but unused, and -Werror made this a build failure (line 298).
 
-- AF_INET was undeclared at parse_options (line 112 in the tested P4 source).
-- risk_from_level was defined but unused; -Werror made it a build error (line 298).
+P3 did not edit those files. No full production three-process/dashboard run is claimed. The P4 dashboard also needs to carry latest_sensor.sample_ts_ns and distinguish NO DATA, STALE DATA and current readings using has_sensor and the 500 ms threshold. P4 owner confirmation/adoption of the snapshot and subscription interfaces remains pending.
 
-No P4 source was changed by P3. The P4 smoke script uses a fake snapshot broker and is not evidence of production P3-to-P4 runtime interoperability.
+## L3 and L4 status
 
-The dashboard currently does not provide the required freshness distinction. The P4 row builder uses snapshot_ts_ns as row.ts_ns and omits latest_sensor.sample_ts_ns; the dashboard displays risk/level/counters but does not calculate NO DATA, STALE DATA and current data. P4 needs to carry the original sample timestamp and classify has_sensor=0 as NO DATA, age greater than 500 ms as STALE DATA, otherwise current data. has_sensor only means that at least one valid sensor sample has ever been accepted in the running broker.
+- Mode A, P3 broker and P3-owned test/diagnostic clients: verified on actual QNX.
+- Mode B, available P1/P2/P3 production code: tested on actual QNX for the scenarios above. This does not prove all official group scenarios or all latency guarantees.
+- Mode C, production P1/P2/P3/P4 plus dashboard: blocked by the P4 build failure and pending runtime compatibility verification.
+- Full L3: not passed.
+- Full L4: not passed. The short CP-A smoke and CP-B baseline checks are compatibility observations, not the complete repeated experiment and analysis package.
 
-P4 owner confirmation of the telemetry and subscription interface remains pending. Full production make all, broker + sensor + telemetry runtime, dashboard data flow, and production L3 are therefore BLOCKED. The P3-owned tests are not substitutes for P4 production modules.
+## Publication and review dependencies
 
-## Re-run note
-
-The last completed isolated QNX integration run passed the listed P1/P2/P3 scenarios. A follow-up make test attempt on 2026-12-08 failed before the first test ran: this shell did not have QNX_TEST_SSH_CONFIG / the documented pinned host alias and SSH returned Corrupted MAC using the direct fallback. Ping to the guest succeeded. No host keys were changed or bypassed. Rerun after restoring the configured, pinned QNX SSH alias. The integration script was updated to correctly report P4 source availability and the make all failure; the new reporting path has not yet been rerun on QNX.
-
-## External review status
-
-PR #3 (P2 sources) remains open with no GitHub reviews. The tested P2 source was compatible in the isolated QNX integration snapshot, but that is not owner approval or a published formal review. No merge or main push is performed here. Review URL: https://github.com/meishuet16/flood-detection-qnx/pull/3.
+PR #3 merged P2 source commit b56aa9e into main; the final P3 branch synchronized that upstream merge and passed the recorded QNX partial-integration scenarios. PR #4 delivered P4 source to main. The next integration steps are to review the already-merged P2 implementation, correct the P4 compile errors, build the actual telemetry client, and then run broker -> sensor_node -> telemetry client with the host dashboard on the same test network. Assign the complete L3/L4 experiment and submission owner at group level if one has not been agreed.

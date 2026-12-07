@@ -1,13 +1,50 @@
 # P3 telemetry interface v1
 
-Status: approved by project requester as the P3 implementation baseline. P4 owner adoption is pending; this is not a claim of P4 agreement or production integration.
+Status: requester-approved P3 implementation baseline. P4 owner adoption remains pending; this document does not imply P4 or full group approval.
 
-A request is exactly one native QNX x86_64 `flood_hdr_t` (32 bytes), kind MSG_TELEMETRY_REQ, source SRC_TELEMETRY, len=0. Use the configured telemetry token, a strictly increasing source-wide sequence and CLOCK_MONOTONIC send timestamp. CRC32 covers header bytes 0..27. Connections do not reset sequence history; broker restart starts a new in-memory ledger. The request owner maintains the sequence across its threads/connections.
+## Request
 
-Successful response: `flood_telemetry_reply_t` in common/flood_msg.h, 176 bytes. Offsets: ordinary ACK 0; uint16 snapshot_version 8 (=1); uint16 reserved0 10 (=0); uint32 snapshot_bytes 12 (=176); uint64 snapshot_ts_ns 16; uint32 has_sensor 24; uint32 reserved1 28; sensor_rec_t latest_sensor 32; uint32 high_seq[4] 64 (SENSOR/ACTUATOR/TELEMETRY/HARNESS); uint64 accepted 80; uint64 rejected 88; uint64 rejected_by_code[8] 96; uint64 duplicates 160; uint64 out_of_order 168. Arrays index E_VERSION through E_POLICY in order.
+Send exactly one 32-byte flood_hdr_t, kind MSG_TELEMETRY_REQ, source SRC_TELEMETRY, payload length zero, configured telemetry token, fresh CLOCK_MONOTONIC send timestamp and source-wide increasing sequence. CRC32 covers header bytes 0..27. Keep the sequence shared across all telemetry queries and subscription requests from this source. A reconnect does not reset it; the prototype's in-memory ledger resets when the broker process restarts.
 
-The broker owns stored records. The response is a value copy, without pointers. Validation, source high-water update, accepted count increment and snapshot copy occur under the same priority-inheritance mutex. The returned accepted count includes this query. Snapshot timestamp is sampled immediately after the atomic copy, outside the lock; it is not the original sample timestamp. `reply.seq_ack` acknowledges the query, while `latest_sensor.seq` identifies the sensor sample. The original `sample_ts_ns` is preserved.
+## Reply ABI
 
-Before the first sensor record, has_sensor=0 and the complete record is zero. Consumers must display UNKNOWN rather than NORMAL. Rejected input cannot alter accepted records/high-water values. Rejection counters can change. Transport errors do not increment application rejection counters. Insufficient receive capacity for a successful snapshot returns MsgError(EMSGSIZE), without accepting the request sequence. Application rejection uses the unchanged 8-byte flood_reply_t, negative status and seq_ack=0. QNX MsgSend success is distinct from application status=0.
+common/flood_msg.h declares the 176-byte flood_telemetry_reply_t and compile-time size and offsetof assertions for every documented field. QNX 8.0 x86_64 qcc compiled the header and complete P3 acceptance suite after these assertions were added.
 
-Run `make test-telemetry` on the configured Windows host with SDP initialized. It deploys only P3-owned tests to the local QNX VM. Actual evidence is build/p3-verification/phase4/snapshot-acceptance.txt and snapshot-audit.csv. Latest development run: 405 accepted, 1 rejected; 201 valid sensor records; 204 queries; 200 query burst completed in 4,448,110 ns. This is one observed burst, not a WCET guarantee. Other security and two-worker regression tests also pass.
+| Offset | Field | Type | Meaning |
+|---:|---|---|---|
+| 0 | reply | flood_reply_t (8 bytes) | Application status and request sequence ACK |
+| 8 | snapshot_version | uint16_t | Interface version 1 |
+| 10 | reserved0 | uint16_t | Zero |
+| 12 | snapshot_bytes | uint32_t | 176 |
+| 16 | snapshot_ts_ns | uint64_t | CLOCK_MONOTONIC time sampled immediately after coherent state copy |
+| 24 | has_sensor | uint32_t | 1 after at least one valid sensor record has been accepted |
+| 28 | reserved1 | uint32_t | Zero |
+| 32 | latest_sensor | sensor_rec_t (32 bytes) | Latest accepted sample, including original sample timestamp |
+| 64 | high_seq[4] | uint32_t[4] | Source high-water in SENSOR, ACTUATOR, TELEMETRY, HARNESS order |
+| 80 | accepted | uint64_t | All successfully accepted implemented application requests, including telemetry |
+| 88 | rejected | uint64_t | Application validation/policy rejections |
+| 96 | rejected_by_code[8] | uint64_t[8] | E_VERSION through E_POLICY, in declaration order |
+| 160 | duplicates | uint64_t | Valid equal sequence replay attempts after an accepted high-water exists |
+| 168 | out_of_order | uint64_t | Valid lower sequence attempts |
+
+The complete reply is zero-initialized, including reserved fields and padding. Ordinary application rejection retains the frozen 8-byte flood_reply_t. MsgSend returns transport success/failure (zero on success); the client reads reply status and response structure, not a byte count from MsgSend.
+
+## Snapshot consistency and error handling
+
+Validation, sequence check/update, application acceptance/rejection accounting and coherent snapshot copy are atomic under the state mutex. No IPC, clock query, CRC calculation, logging, formatting or disk I/O occurs while that state mutex is held. Insufficient successful-reply buffer capacity returns transport EMSGSIZE before state commit and does not advance the request sequence. An application security rejection returns an 8-byte negative-status ACK.
+
+snapshot_ts_ns is sampled immediately after the coherent state copy; it is not the exact acquisition time of every field. latest_sensor.sample_ts_ns remains the sensor acquisition time. has_sensor means at least one valid sample has been accepted; it does not promise that the latest sample is fresh. A consumer should display NO DATA when has_sensor is zero, STALE DATA when sample age exceeds 500 ms, and otherwise current data. Exactly 500 ms remains fresh; zero and future timestamps are stale.
+
+If MsgReply fails after acceptance, broker state remains committed and is not rolled back. Acceptance and client delivery are different facts. A same-sequence retry is E_REPLAY. A controlled QNX fault-injection test observed ESRCH after acceptance and confirmed this behavior.
+
+## Example and measured verification
+
+P3 diagnostic monitor example on the configured QNX target:
+
+~~~sh
+p3_monitor --duration=30 --interval-ms=1000
+~~~
+
+The monitor uses the native broker service, increments a shared source-wide telemetry sequence, registers and receives the anomaly event on its live connection, and prints actual data/freshness/counters. It is a P3 diagnostic utility, not P4's production client or dashboard.
+
+On the final QNX test run, 200 telemetry queries completed in 5,946,177 ns. This is one measured burst, not a WCET guarantee. The partial production flash run showed a P1 record at 2603 mm, risk CRITICAL, followed by an asynchronously received PULSE_ANOMALY carrying 2603 mm. P4 must confirm adoption and perform production bridge/dashboard verification.

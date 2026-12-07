@@ -1,17 +1,15 @@
-# P3 independent demo â€” 90 seconds
+# P3 Final Demonstration — 90 Seconds
 
-Prepare a terminal with SDP initialized, tested VM running, and fresh evidence from make test-security, make test-events and make test-recovery. Keep those outputs available so narration does not wait for every suite to rerun. For a live sequence within 90 seconds, run make test-security test-events, then show the already-collected recovery CSV. These are P3-owned test clients; identify them explicitly. Do not present them as P4 production or full L3.
+Use the p3-broker branch, QNX 8.0 VM, P3 test binaries and actual saved QNX evidence. P3 clients are diagnostic/test tools; do not call them P4 production or full-group integration.
 
-|Time|Show|Explain|
+| Time | Show | Explain |
 |---|---|---|
-|0â€“12s|broker/broker.c receive/reply and shared header|Two threads share one native QNX channel; SENSOR arrives through MsgSend and is completed once with MsgReply/MsgError. Local actuation stays in sensor_node.|
-|12â€“20s|Actual ls /dev/name/local/flood_broker output; THREAD_START and measured-priority lines|Named service, nominal 25/FIFO, actual received15/10 from scheduling APIs.|
-|20â€“42s|security-acceptance.txt or live test-security|Normal P1-adapter record accepted; point to each of8 expected/actual rejection-code PASS lines. CRC is corruption detection; token is demonstration-only.|
-|42â€“52s|duplicate/old and rejected-higher-seq cases; final accepted record|E_REPLAY protects source high-water; rejected records cannot replace newer state.|
-|52â€“66s|events-acceptance.txt, event-audit.csv or live test-events|Client registers updateable event; broker delivers asynchronously after reply. Received2345mm/3000mm/3002mm values are actual tests, without polling.|
-|66â€“78s|subscriber-termination.txt and disconnect-audit.csv|Only owned subscriber was terminated; DISCONNECT releases its slot while another client still works.|
-|78â€“90s|P3_REPORT_NOTES comparison and timing summary|QNX provides process isolation/native IPC; MCU kernels suit smaller edge nodes. Timing numbers are observed, not WCET guarantees. P4 production/dashboard remains a separate dependency.|
+| 0–12 s | broker startup and /dev/name/local/flood_broker | Two server threads share a native QNX channel; service lifecycle is bounded. |
+| 12–22 s | phase9/p3-standalone-monitor-qnx.txt | The P3 monitor connects and reports NO DATA when no sensor producer has sent a record. Each telemetry query is actual native IPC and counted as an accepted request. |
+| 22–40 s | security-acceptance.txt | Normal P1-adapter message and all eight expected/actual rejection cases. CRC detects accidental corruption; the static token is demonstration-only. |
+| 40–52 s | range-11000-acceptance.json and CP-B baseline output | Thirty 11000 mm P1 fault records received E_RANGE; the baseline run made 15 P1 out-of-order attempts and the broker logged 15 E_REPLAY rejections. |
+| 52–68 s | flash-resolution-flash-qnx.txt | Real partial P1/P2/P3 run: monitor displayed live water/rain/flow/temperature/humidity/risk and received asynchronous PULSE_ANOMALY at 2603 mm. |
+| 68–78 s | end of the flash monitor log | After the sensor stopped, the display changed to STALE DATA after the 500 ms threshold; latest accepted data is not automatically current data. |
+| 78–90 s | phase6/timing-summary.json and P3_INTEGRATION_RESULTS.md | Broker timing is observed, not proven WCET. Full Mode C and L3/L4 remain pending P4 production build and group experiments. |
 
-Optional actual-member clip: phase7/resolution-flash-integration.txt shows real P1/P2 code and a P3-owned registered subscriber receiving2603mm. Baseline compatibility shows15 P1 out-of-order attempts and15 actual production broker E_REPLAY rejections; resolution shows0. These short runs are compatibility evidence, not completed L4 experiments. All raw paths are relative to build/p3-verification/.
-
-If demonstrating manually, start a fresh broker and explicitly configure the local fixture tokens as SETUP.md describes. After the clip, terminate only that broker PID and verify its service path disappears. The demo should use the actual person's own on-camera narration; this document does not claim a video was recorded.
+For a live P3-only run, follow docs/SETUP.md. For a real P1/P2/P3 run, use make test-integration; this executes controlled scenarios and saves raw logs. A video and spoken narration remain group submission work.
