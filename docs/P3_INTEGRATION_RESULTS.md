@@ -1,11 +1,11 @@
 # Available-member integration results
 
-Latest fetched member inventory: origin/p1-sensor 8aa7999; origin/p2-actuator c37cbfc; no P4 branch. P2's archived sensor_node tree includes real P1 files byte-identical to the current repository and the missing real P2 production files. The entire tree was compiled with current common sources using QNX8 x86_64 C11, _QNX_SOURCE, Wall/Wextra/Werror and the explicit local fixture sensor token. No member production source or branch was edited or merged.
+Latest fetched member inventory: origin/p1-sensor 8aa7999; origin/p2-actuator c37cbfc; no P4 branch. P2's archived sensor_node tree includes real P1 files byte-identical to the current repository and the missing real P2 production files. The entire tree was compiled with current common sources using QNX 8 x86_64 C11, _QNX_SOURCE, Wall/Wextra/Werror and the explicit local fixture sensor token. No member production source or branch was edited or merged.
 
 |Check|Actual initial observation|Status/scope|
 |---|---|---|
 |Resolution normal,3s|30 sent/30 accepted,0 rejected,0 timeout|PASS P1/P2/P3 native path|
-|Resolution flash,3s|30 sensor ACKs; P3-owned registered subscriber received2603mm; local CRITICAL seq12|PASS native hint/escalation compatibility; subscriber is not P4|
+|Resolution flash,3s|30 sensor ACKs; P3-owned registered subscriber received 2603 mm; local CRITICAL seq12|PASS native hint/escalation compatibility; subscriber is not P4|
 |Baseline normal,3s|30 sent;15 accepted;15 P1 out-of-order attempts;15 P1 replay replies;15 actual broker E_REPLAY rows|PASS short CP-B compatibility observation|
 |Resolution normal comparison|0 out-of-order attempts,0 broker E_REPLAY|PASS short comparison, not final L4 statistical experiment|
 |Actual P1 after broker restart|60 samples;51 sends;50 ACKs;0 application rejects/timeouts;1 disconnect; broker generations accepted11+39|PASS real P1 reconnect;28 existing ring overwrites also reported, not lossless service|
@@ -16,4 +16,4 @@ The first integration attempt exposed a P3 evidence collector filename error (se
 
 Use make test-integration from the initialized SDP host shell. It fetches member refs, archives rather than checking out/merging P2, checks P1 identity, compiles the real source set and runs bounded tests. It deliberately records full L3 BLOCKED when production dependencies are absent. An availability change fails the inventory assertion for review rather than silently declaring integration. It does not implement P4, edit P2 or start a fabricated dashboard.
 
-Sender-restart sequence epochs, actual production token values and P4 ABI adoption remain member handoffs in INTEGRATION_CONTRACTS.md. Broker process restart intentionally resets its nonpersistent ledger; reconnect alone never resets it. P1's existing100ms timeout/approximately1s retry code was inspected and left unchanged. Earlier stall_sampler recovery also reported505130803ns actuator latency and one deadline miss; preserve that separate limitation.
+Sender-restart sequence epochs, actual production token values and P4 ABI adoption remain member handoffs in INTEGRATION_CONTRACTS.md. Broker process restart intentionally resets its nonpersistent ledger; reconnect alone never resets it. P1's existing 100 ms timeout/approximately 1 s retry code was inspected and left unchanged. Earlier stall_sampler recovery also reported505130803ns actuator latency and one deadline miss; preserve that separate limitation.

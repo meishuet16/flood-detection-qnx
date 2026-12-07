@@ -15,8 +15,6 @@ The private in-memory ledger retains seq across connection closes and updates on
 
 TODO(P1): confirm sender-restart recovery when sensor seq restarts at 1 while the broker remains alive. Until an epoch protocol is agreed, such data remains rejected rather than silently clearing replay protection. Continuing sensor seq across reconnect needs no new field.
 
-## Genuinely pending member decisions
+## Member adoption after requester approval
 
-TODO(P4): approve telemetry snapshot/statistics reply and registered subscription payload ABI before adding production wire structures. Until implemented, policy-allowed operations may return transport ENOTSUP without advancing accepted state. ACTUATE still reaches E_POLICY after preceding validation succeeds.
-
-P1/P4 must agree notification correlation for pulses sent before their corresponding sensor message and the final reconnect/subscription lifecycle. Independent sensor-path validation, access policy, audit and state tests can proceed now. CRC32 detects corruption; static tokens demonstrate source checking and are not cryptographic authentication.
+The requester approved the revised Phase3â€“5 implementation baseline. The176-byte telemetry reply and 64-byte registered subscription now exist and have passed independent QNX tests. See P3_TELEMETRY_INTERFACE.md and P3_EVENT_INTERFACE.md. P4 production adoption remains pending, not a block on P3 implementation. P1's actual pre-message pulse correlated with a subsequently accepted record in the integration probe; sender-restart coordination still needs owner agreement. CRC32 detects corruption; static tokens are demonstration-only authentication.

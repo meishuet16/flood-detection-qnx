@@ -1,31 +1,66 @@
-# Local QNX development setup
+# QNX P3 setup and verification
 
-Use the existing QNX SDP 8.0 x86_64 installation and floodqnx VirtualBox target. Keep one vCPU and 1024 MiB RAM. Do not recreate a working image. The verified host-only addresses on this laptop are Windows 192.168.56.1 and QNX 192.168.56.101; teammates must verify their own addresses.
+## Verified laptop and target
 
-On this Windows laptop, open cmd in the repository:
+Windows host has QNX SDP 8.0 at `C:\Users\SCSM11\qnx800`, Python 3 and Git. The existing Oracle VirtualBox VM is `floodqnx`, running QNX 8.0 x86_64 with **1 vCPU and 1024 MiB RAM**, adapter1 Host-Only, adapter2 disabled. Rechecked using VBoxManage showvminfo; do not recreate or resize the working target. The host address is 192.168.56.1 and this guest is 192.168.56.101. qconn uses 8000; SSH uses the existing configured login. Other teammates should clone the same code but verify their own local guest address. Independent laptops display their own simulation when P4's dashboard becomes available.
+
+The guest uses procnto-smp-instr, so kernel tracing is available. Host and guest dates need not match; do not relabel raw logs. No new GUI screenshots are claimed. Actual terminal evidence and traces are in build/p3-verification; Momentics was not found, so a System Profiler screenshot remains unavailable on this laptop.
+
+## Build on Windows
+
+Open **cmd** in this repository, then run:
 
 ```bat
 call C:\Users\SCSM11\qnx800\qnxsdp-env.bat
-make common-tests
+qcc -V
+make broker-basic broker-client p3-test-client
 make test
+make acceptance
+make test-integration
 ```
 
-common-tests only cross-compiles. test also deploys and executes every independent test on QNX through the existing SSH key, then validates the copied CSV. Python 3 is required on Windows. QNX_TEST_TARGET may override root@192.168.56.101. Host-key verification remains enabled. Current runners use P2's aes256-ctr/hmac-sha2-256 options, verified on this laptop during the P2 supplement checks. Earlier evidence may record aes128-ctr; it was not rewritten. No keys or credentials are generated or copied.
+Run the make commands separately; test includes all common/P3 functional suites, acceptance additionally executes the 60-second/600-request workload and real trace parsing, and test-integration checks the available actual member sources in an isolated archive. Typical acceptance takes a few minutes. Common-tests only compiles its 11 independent tests. Tests fail nonzero for compilation, transfer, unexpected status, timeout or evidence mismatch. The current verified workflow cross-compiles on Windows and runs binaries on QNX; Python on the guest is not required. Do not run target ELF binaries as Windows programs.
 
-Binaries go to build/common-v1; evidence goes to build/p3-verification/phase1. Both are ignored. clean removes only build/common-v1, retaining evidence. make test fails on any compile, transfer, runtime or CSV error. Runtime commands have a 60-second timeout. On a native QNX development environment with qcc/make, make test executes local test binaries directly.
+The compiler flags are `qcc -Vgcc_ntox86_64 -std=c11 -D_QNX_SOURCE -Wall -Wextra -Werror`. Production telemetry links `-lsocket`. Build output is build/common-v1. Broker alone does not require P2/P4 sources. Set `QNX_TEST_TARGET` in the host shell to override root@192.168.56.101. These runners assume the group's own local SIL VM; they do not test external systems.
 
-make all is intentionally blocked until the named P2, broker and telemetry sources are present and all four FLOOD_TOKEN_* values are explicitly supplied. It never substitutes mock code. Production paths follow the requirements pack; the actual P1 adapter/logger/runtime sources are included. Telemetry links -lsocket. Mode targets baseline, pi_only and resolution build all modules, then run on QNX with the corresponding --mode. They are basic launch targets, not P4's controlled cpa_controlled experiment scripts. No production launch has been verified in Phase 1.
+`make all` deliberately lists the real required source paths and fails while member modules are missing. In the latest inventory, P2's safety files exist only on origin/p2-actuator, and P4 telemetry/bridge/harness/dashboard are absent. Do not add stubs to make it pass. Production builds also require all four explicitly chosen FLOOD_TOKEN_* values. The Makefile maps FLOOD_TOKEN_SENSOR to P1_SENSOR_TOKEN_VALUE. Actual production token selection remains a group handoff. The published test constants are local demonstration fixtures, not secrets or defaults.
 
-No new GUI screenshot was captured. Consult Phase 0 text evidence for VM settings and target version; no screenshot or integrated acceptance claim is implied.
+## SSH and deployment
 
-## Current integration review
+Existing key and host verification are retained. This laptop requires the verified AES-256/HMAC options:
 
-See P3_HANDOFF.md and P3_TRACEABILITY.md for incomplete production acceptance and pending protocol decisions. Diagnostic broker tests do not establish full security, telemetry or subscription acceptance. A read-only snapshot of origin/p2-actuator c37cbfc compiled with current common headers and completed a short broker-absent QNX flash run. Raw evidence is under build/p3-verification/phase7. Member branches and sources were not modified. Full make all and L3 remain blocked by missing production integration dependencies.
+```bat
+ssh -o BatchMode=yes -c aes256-ctr -m hmac-sha2-256 root@192.168.56.101 "uname -a"
+ssh -o BatchMode=yes -c aes256-ctr -m hmac-sha2-256 root@192.168.56.101 "mkdir -p /tmp/p3-manual"
+scp -o BatchMode=yes -c aes256-ctr -o MACs=hmac-sha2-256 build/common-v1/ipc_security_broker build/common-v1/test_client build/common-v1/security_client root@192.168.56.101:/tmp/p3-manual/
+```
 
-P2 supplement regression now runs 11 common/header tests, including all 28 section-3.3 constants and four header include combinations. Shared pulse definitions remain authoritative in flood_msg.h. Refer to P3_CONFIGURATION_CHECKLIST.md and INTEGRATION_CONTRACTS.md for CP-A trial/latency semantics and pending P1/P4 responsibilities.
+Deploy the suite-specific telemetry_test_client, event_test_client or recovery_test_client when using its test_client mode. All automatic runners deploy their own required binaries and collect raw logs. Never commit SSH keys, SDK files, target binaries, VM images or local configuration. A default-cipher SSH failure is not evidence that QNX IPC failed.
 
-## P2 supplement compatibility
+## Manual broker lifecycle on QNX
 
-The 28 section-3.3 constants and four shared-header include cases are covered by 11 independent common/header tests. See P3_CONFIGURATION_CHECKLIST.md and INTEGRATION_CONTRACTS.md for source dependencies, real QNX evidence, CP-A OUTPUT.value2 nanosecond latency, trial-number semantics and pending member responsibilities.
+In the guest shell, the following **local test-only fixture** matches the acceptance client:
 
-These compatibility changes are independent of unfinished Phase 3 security code. Production make all still fails explicitly while member modules or later broker modules are missing. The P1/P2 stall check recovered functionally but recorded one deadline miss; do not describe all timing acceptance as passed.
+```sh
+export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432
+export FLOOD_TOKEN_TELEMETRY=0x735433 FLOOD_TOKEN_HARNESS=0x735439
+chmod 700 /tmp/p3-manual/*
+/tmp/p3-manual/ipc_security_broker --mode=resolution --duration=60 --seed=42 --scenario=normal --log=/tmp/p3-manual-log &
+broker_pid=$!
+ls -l /dev/name/local/flood_broker
+/tmp/p3-manual/test_client security
+kill -TERM "$broker_pid"
+wait "$broker_pid"
+```
+
+The broker defaults to resolution and a bounded 60-second run. It supports the shared mode/duration/seed/scenario/log CLI. Diagnostic delayed handshakes additionally require the explicitly opt-in `--test-handshake`; this is not the sensor data path. Do not terminate unrelated processes. Normal shutdown joins workers/delivery, calls name_detach, flushes logs and removes registration.
+
+Each suite expects its documented initial sequence/state. Run automatic make targets for fresh bounded broker instances; do not chain all suites into one already-used broker and misinterpret intentional replay/empty-state expectations. `test_client` modes: security, concurrent, telemetry, subscription, subscriber-hold, timeout, reconnect, pending. Recovery requires a handshake-enabled broker; reconnect/pending need the host orchestration from make test-recovery. The host runner deliberately kills only its owned subscriber in disconnect tests.
+
+## Contracts, evidence and next integration
+
+Use P3_TELEMETRY_INTERFACE.md and P3_EVENT_INTERFACE.md for the 176-byte snapshot and 64-byte registered subscription. Existing header 32/sensor 32/sensor message 64/ACK 8 are unchanged. All 8 rejection codes and their order are in P3_HANDOFF.md. CRC/token/replay/timestamp decisions and actual owner dependencies are in INTEGRATION_CONTRACTS.md.
+
+Raw evidence is under build/p3-verification/phase1..phase7, with history/ archives for repeated runs. Phase6/initial-verified-run preserves the first 600-sample run, including .kev and traceprinter text; docs/evidence holds compact summaries and hashes. P3_TIMING_VERIFICATION.md gives min/mean/P95/P99/max and measurement boundaries. `make clean` removes only build/common-v1, not verification evidence.
+
+When approved production dependencies are available, run make all, deploy the real binaries, and start **ipc_security_broker → sensor_node → telemetry_genai_client**. Start P4's existing host dashboard when provided. Full L3 has not been verified while those dependencies are missing.
