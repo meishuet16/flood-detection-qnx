@@ -43,3 +43,9 @@ The unmodified origin/p2-actuator c37cbfc sensor_node tree was extracted with gi
 Actual QNX flash run: resolution, seed 42, 3 seconds, one vCPU, 1 GiB, no broker service. Thirty samples were generated; local CRITICAL at seq 12 / 2603 mm turned pump ON, siren RED and gate CLOSED. One actuator event reported 25086 ns latency and zero misses. Shutdown completed normally. This is a short compatibility/local-safety observation, not a deadline guarantee or L3 acceptance.
 
 Evidence: build/p3-verification/phase7/p1-p2-build.txt, p1-p2-flash.txt and p1-p2-sensor.csv. P4 branch/modules were absent from the current fetched inventory. Member sources and branches were not modified. Phase 7 remains incomplete until the preceding production phases pass.
+
+## P2 supplement verification
+
+All 28 section-3.3 constants plus run_mode_t and all four independent/header-order pulse cases passed on QNX. Current test runners and deployment use verified AES-256/hmac-sha2-256 options. Eleven common/header tests and diagnostic broker regression passed.
+
+The existing unmodified P1/P2 stall_sampler startup hook triggered sampler HB_MISS, YELLOW fail-safe and recovery in a 6-second QNX run. The same run reported one deadline miss, latency_max_ns=505130803; functional recovery must not be reported as complete timing acceptance. See INTEGRATION_CONTRACTS.md and build/p3-verification/p2-supplement for raw output/CSV and exact P2 event mapping. P1's missing prompt runtime-error exit remains a documented owner dependency.

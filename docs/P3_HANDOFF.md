@@ -11,7 +11,7 @@ Use the existing QNX SDP 8.0 installation and floodqnx target described in SETUP
 - `make security-structure`: build structural validation tests; actual QNX execution output is retained in phase3/structure.txt.
 - `make all`: remains blocked by missing production integration dependencies.
 
-Existing SSH authentication is reused. Tested options are `ssh -o BatchMode=yes -c aes128-ctr -m hmac-sha2-256` and `scp -o BatchMode=yes -c aes128-ctr -o MACs=hmac-sha2-256`. Target is root@192.168.56.101. Check command exit codes and use chmod 700 after transfer. Do not disable host-key checks.
+Existing SSH authentication is reused. Tested options are `ssh -o BatchMode=yes -c aes256-ctr -m hmac-sha2-256` and `scp -o BatchMode=yes -c aes256-ctr -o MACs=hmac-sha2-256`. Target is root@192.168.56.101. Check command exit codes and use chmod 700 after transfer. Do not disable host-key checks.
 
 Current diagnostic startup: `/tmp/p3-phase2/ipc_security_broker --duration=5 --test-handshake --log=/tmp/p3-phase2-demo`. Omit --test-handshake to disable diagnostic requests. Stop by bounded duration or SIGTERM to the exact owned PID. This binary is not yet a completed security gateway.
 
