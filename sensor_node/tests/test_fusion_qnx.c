@@ -15,6 +15,8 @@
 static name_attach_t *fake_broker;
 static _Atomic int pulse_code_seen = -1;
 static _Atomic int pulse_level_seen;
+static _Atomic int sequence_pulse_code_seen = -1;
+static _Atomic long sequence_pulse_value_seen;
 
 static void *fake_broker_thread(void *unused)
 {
@@ -28,6 +30,15 @@ static void *fake_broker_thread(void *unused)
     atomic_store_explicit(&pulse_level_seen, pulse.value.sival_int,
                           memory_order_relaxed);
     atomic_store_explicit(&pulse_code_seen, pulse.code, memory_order_release);
+    if (MsgReceivePulse(fake_broker->chid, &pulse, sizeof(pulse), NULL) == -1) {
+        atomic_store_explicit(&sequence_pulse_code_seen, -2,
+                              memory_order_release);
+        return NULL;
+    }
+    atomic_store_explicit(&sequence_pulse_value_seen, pulse.value.sival_long,
+                          memory_order_relaxed);
+    atomic_store_explicit(&sequence_pulse_code_seen, pulse.code,
+                          memory_order_release);
     return NULL;
 }
 
@@ -121,7 +132,13 @@ int main(void)
     atomic_store_explicit(&app.stop, 1, memory_order_release);
     error = pthread_join(fusion, NULL);
     if (error == 0) {
-        if (p1_anomaly_flush(broker_connection) != 1) error = -1;
+        uint32_t sent_seq = 0u;
+        int32_t sent_level = 0;
+        /* The fake uplink accepts the final critical sample. Older queued
+           anomaly samples are discarded as superseded. */
+        p1_anomaly_record_accepted(4u);
+        if (p1_anomaly_flush(broker_connection, &sent_seq, &sent_level) != 1 ||
+            sent_seq != 4u || sent_level != 2600) error = -1;
     }
     if (error == 0) {
         (void)MsgSendPulse(broker_connection, SIGEV_PULSE_PRIO_INHERIT,
@@ -131,11 +148,16 @@ int main(void)
     (void)p1_anomaly_close();
     (void)name_close(broker_connection);
     (void)name_detach(fake_broker, 0u);
+    uint64_t expected_packed = ((uint64_t)4u << 32) | 2600u;
+    uint64_t actual_packed = (uint64_t)atomic_load_explicit(
+        &sequence_pulse_value_seen, memory_order_relaxed);
     if (error != 0 || alarm.risk != RISK_CRITICAL || alarm.seq != 4u ||
         p1_runtime_error() != 0 ||
         atomic_load_explicit(&pulse_code_seen, memory_order_acquire) !=
             PULSE_ANOMALY ||
-        atomic_load_explicit(&pulse_level_seen, memory_order_relaxed) != 2600) {
+        atomic_load_explicit(&pulse_level_seen, memory_order_relaxed) != 2600 ||
+        atomic_load_explicit(&sequence_pulse_code_seen, memory_order_acquire) !=
+            PULSE_ANOMALY_SEQ || actual_packed != expected_packed) {
         printf("FAIL fusion flash risk=%u seq=%u runtime_error=%d join=%d\n",
                (unsigned)alarm.risk, alarm.seq, p1_runtime_error(), error);
         return 1;

@@ -8,8 +8,9 @@ import subprocess
 ROOT=Path(__file__).resolve().parents[2]
 EVIDENCE=ROOT/"build/p3-verification/phase3"
 TARGET=os.environ.get("QNX_TEST_TARGET","root@192.168.56.101")
-SSH=["ssh","-o","BatchMode=yes","-o","ConnectTimeout=10","-c","aes256-ctr","-m","hmac-sha2-256",TARGET]
-SCP=["scp","-q","-o","BatchMode=yes","-c","aes256-ctr","-o","MACs=hmac-sha2-256"]
+SSH_CONFIG=os.environ.get("QNX_TEST_SSH_CONFIG")
+SSH=["ssh"] + (["-F",SSH_CONFIG] if SSH_CONFIG else []) + ["-o","BatchMode=yes","-o","ConnectTimeout=10",TARGET]
+SCP=["scp","-q"] + (["-F",SSH_CONFIG] if SSH_CONFIG else []) + ["-o","BatchMode=yes","-o","ConnectTimeout=10"]
 def run(args,name):
  preserve(EVIDENCE)
  r=subprocess.run(args,cwd=ROOT,capture_output=True,text=True,timeout=40)

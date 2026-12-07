@@ -118,8 +118,13 @@ static void *server(void *arg) {
     int valid=MsgInfo((rcvid_t)buffer.pulse.value.sival_long,&pending)==0;
     audit("UNBLOCK",0,buffer.pulse.value.sival_long,valid ? !!(pending.flags&_NTO_MI_UNBLOCK_REQ):-1,"owner-only cancellation; no pulse-side reply");
    } else if(buffer.pulse.code==PULSE_ANOMALY) {
-    uint64_t now;if(!rt_now_ns(&now))broker_events_hint(buffer.pulse.scoid,buffer.pulse.value.sival_int,now);
-    audit("ANOMALY_HINT",0,buffer.pulse.scoid,buffer.pulse.value.sival_int,"untrusted until accepted sensor matches");
+    audit("ANOMALY_HINT",0,buffer.pulse.scoid,buffer.pulse.value.sival_int,"level-only pulse retained for diagnostics; cannot notify");
+   } else if(buffer.pulse.code==PULSE_ANOMALY_SEQ) {
+    uint64_t packed=0,now=0;long value=buffer.pulse.value.sival_long;
+    memcpy(&packed,&value,sizeof(packed));
+    uint32_t seq=(uint32_t)(packed>>32);int32_t level=(int32_t)(uint32_t)packed;
+    if(!rt_now_ns(&now))broker_events_anomaly(buffer.pulse.scoid,seq,level,now);
+    audit("ANOMALY_MARKER",seq,buffer.pulse.scoid,level,"sequence and level remain untrusted until accepted sensor matches");
    } else audit("PULSE",0,buffer.pulse.code,buffer.pulse.value.sival_int,"no application action");
    continue;
   }
@@ -159,11 +164,13 @@ static void *server(void *arg) {
   if(MsgInfo(rcvid,&current)==-1 || (current.flags&_NTO_MI_UNBLOCK_REQ)) {finish(rcvid,ETIMEDOUT,NULL,0);continue;}
   uint64_t decision_time;
   if(rt_now_ns(&decision_time)) {finish(rcvid,EIO,NULL,0);continue;}
-  flood_hdr_t header;broker_state_view_t view;
+  flood_hdr_t header={0};broker_state_view_t view={0};
   /* Pass an address only. The hook copies event bytes after all ordered
    * structure/token/replay/freshness/policy checks have succeeded. */
   broker_event_context_t event_context={info.scoid,rcvid,decision_time,(const struct sigevent *)(const void *)(buffer.bytes+sizeof(flood_hdr_t))};
   int status=broker_security_dispatch(&application_state,&source_tokens,&buffer,sizeof(buffer),info.msglen,info.srcmsglen,decision_time,(size_t)info.dstmsglen,&header,&view,broker_events_accept,&event_context);
+  if(status!=0 && header.kind==MSG_SENSOR)
+   broker_events_reject(info.scoid,header.seq,decision_time);
   int n=snprintf(detail,sizeof(detail),"src=%u code=%d reason=%s pid=%ld uid=%lu peer_error=%d",header.src_id,status,broker_reject_reason(status),peer_error ? -1L:(long)peer.pid,peer_error ? 0UL:(unsigned long)peer.cred.euid,peer_error);
   if(n<0 || (size_t)n>=sizeof(detail)) {atomic_store(&worker_error,EIO);}
   audit(status>0 ? "MSG_UNSUPPORTED":status ? "MSG_REJ":"MSG_OK",header.seq,header.src_id,status,detail);

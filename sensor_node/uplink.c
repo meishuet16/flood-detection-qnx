@@ -57,6 +57,7 @@ static void close_broker(uplink_stats_t *stats, uint32_t seq, int error)
         (void)name_close(stats->coid);
         stats->coid = -1;
     }
+    p1_anomaly_reset_accepted();
     ++stats->disconnects;
     stats->next_retry_ns = now == 0u ? UPLINK_RETRY_NS : now + UPLINK_RETRY_NS;
     p1_log_emit("uplink", "DISCONNECT", seq, error,
@@ -111,15 +112,6 @@ static int send_record(uplink_stats_t *stats, const sensor_rec_t *record)
     p1_log_emit("uplink", "MSG_RX", record->seq, record->level_mm,
                 0, "record selected for broker");
     if (!open_broker(stats, record->seq)) return 0;
-
-    pulse_result = p1_anomaly_flush(stats->coid);
-    if (pulse_result > 0) {
-        p1_log_emit("uplink", "PULSE", record->seq, record->level_mm,
-                    PULSE_ANOMALY, "queued anomaly pulse sent");
-    } else if (pulse_result < 0) {
-        close_broker(stats, record->seq, -pulse_result);
-        return 0;
-    }
 
     now = monotonic_ns();
     if (record_is_stale(record, now)) {
@@ -187,6 +179,23 @@ static int send_record(uplink_stats_t *stats, const sensor_rec_t *record)
     if (record->seq > stats->highest_sent_seq) stats->highest_sent_seq = record->seq;
     p1_log_emit("uplink", "MSG_OK", record->seq, reply.status,
                 reply.seq_ack, "broker acknowledged record");
+    p1_anomaly_record_accepted(record->seq);
+    {
+        uint32_t pulse_seq = 0u;
+        int32_t pulse_level = 0;
+        pulse_result = p1_anomaly_flush(stats->coid, &pulse_seq,
+                                        &pulse_level);
+        if (pulse_result > 0) {
+            p1_log_emit("uplink", "PULSE", pulse_seq, pulse_level,
+                        PULSE_ANOMALY_SEQ,
+                        "level pulse plus accepted-sample sequence tag sent");
+        } else if (pulse_result < 0) {
+            p1_log_emit("uplink", "PULSE_FAIL", record->seq,
+                        -pulse_result, 0,
+                        "accepted record; anomaly notification pulse failed");
+            close_broker(stats, record->seq, -pulse_result);
+        }
+    }
     return 0;
 }
 

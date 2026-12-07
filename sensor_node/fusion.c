@@ -157,7 +157,8 @@ void *fusion_thread(void *argument)
             if (result.anomaly_rise ||
                 (previous_risk != P1_RISK_CRITICAL &&
                  result.risk == P1_RISK_CRITICAL)) {
-                if (p1_anomaly_send(rec.level_mm) == 0) {
+                if (p1_anomaly_send(rec.seq, rec.level_mm,
+                                    rec.sample_ts_ns) == 0) {
                     fprintf(stderr, "PULSE seq=%u level_mm=%d\n",
                             rec.seq, rec.level_mm);
                     p1_log_emit("fusion", "PULSE", rec.seq, rec.level_mm,
