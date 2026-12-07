@@ -160,3 +160,9 @@ test-longrun: broker-basic $(OUT)/longrun_test_client
 $(OUT)/longrun_test_client: broker/test_assert.h broker/tests/longrun_client.c common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
 	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/longrun_client.c common/crc32.c common/rt_util.c -o $@
 acceptance: test test-longrun
+
+.PHONY: test-integration
+test-integration: broker-basic $(OUT)/member_probe_client
+	$(PYTHON) broker/tests/run_member_integration.py
+$(OUT)/member_probe_client: broker/tests/member_probe_client.c broker/test_assert.h common/crc32.c common/rt_util.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/tests/member_probe_client.c common/crc32.c common/rt_util.c -o $@
