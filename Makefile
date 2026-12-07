@@ -84,3 +84,18 @@ ifeq ($(OS),Windows_NT)
 else
 	rm -rf build/common-v1
 endif
+
+# Independent Phase 2 service; no validate/policy modules are claimed yet.
+.PHONY: broker-basic
+broker-basic: $(OUT)/ipc_security_broker
+$(OUT)/ipc_security_broker: broker/broker.c broker/test_protocol.h common/rt_util.c common/tlog.c $(HEADERS) | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) broker/broker.c common/rt_util.c common/tlog.c -o $@
+
+.PHONY: broker-client
+broker-client: $(OUT)/ipc_smoke_client
+$(OUT)/ipc_smoke_client: broker/tests/ipc_smoke_client.c broker/test_protocol.h $(HEADERS) common/rt_util.c | $(OUT)
+	$(QCC) $(CFLAGS) $(CPPFLAGS) -Ibroker broker/tests/ipc_smoke_client.c common/rt_util.c -o $@
+
+.PHONY: test-broker
+test-broker: broker-basic broker-client
+	$(PYTHON) broker/tests/run_broker_tests.py
