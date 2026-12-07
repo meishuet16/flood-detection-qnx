@@ -1,50 +1,44 @@
-# P3 handoff: verified baseline and remaining work
+# P3 independent implementation and handoff
 
-Status: PARTIAL. This is not completed Phase 7 acceptance. Published main contains Phase 1 and Phase 2 (331124f). Local p3-broker also contains structural validation milestone 3.1 (8b08886). Later security, telemetry and subscription implementation depends on pending group protocol decisions.
+P3 Phases3â€“6 are implemented and independently verified on actual QNX 8.0. Phase7 has exercised available real P1/P2/P3 code in an isolated archive. Full production L3 remains blocked by the member dependencies below. This handoff does not attribute interface approval to P1/P4, replace their modules or claim an integrated actuator deadline guarantee.
 
-## Build and deployment
+## Implementation
 
-Use the existing QNX SDP 8.0 installation and floodqnx target described in SETUP.md: x86_64, one vCPU, 1024 MiB RAM, Host-only network. Initialize the SDK with `call C:\Users\SCSM11\qnx800\qnxsdp-env.bat` in cmd.
+Two FIFO server threads share one name_attach channel; both start nominal 25 and preserve QNX native receive-side inheritance. Production SENSOR messages use the frozen64-byte ABI and unchanged8-byte ACK. Validation order is minimum header â†’ type/version â†’ exact actual/declaration lengths â†’ CRC32 â†’ source/token â†’ atomic sequence â†’ timestamp freshness â†’ sensor ranges â†’ access policy. info.msglen/srcmsglen distinguish copied bytes from truncated source messages. Only a completely accepted record updates high-water/latest sensor state. No IPC, logging, formatting or disk work occurs under the application state mutex.
 
-- `make test`: common/P1 independent tests, deployed and executed on QNX.
-- `make test-broker`: Phase 2 diagnostic IPC, priority, concurrency and cleanup tests.
-- `make security-structure`: build structural validation tests; actual QNX execution output is retained in phase3/structure.txt.
-- `make all`: remains blocked by missing production integration dependencies.
+|Status|Code|Meaning|
+|---|---:|---|
+|E_VERSION|-1|Wrong flood type/version|
+|E_LEN|-2|Short header, inconsistent/truncated length, wrong fixed payload size|
+|E_CRC|-3|Received bytes fail CRC32|
+|E_TOKEN|-4|Unknown source or absent/mismatched demonstration token|
+|E_REPLAY|-5|Sequence equal to or below highest accepted for source|
+|E_STALE|-6|Zero/future/older-than500ms header or sensor timestamp; sample after send|
+|E_RANGE|-7|Water/risk/quality/immutable sequence mismatch|
+|E_POLICY|-8|Source lacks privilege; ACTUATE forbidden|
 
-Existing SSH authentication is reused. Tested options are `ssh -o BatchMode=yes -c aes256-ctr -m hmac-sha2-256` and `scp -o BatchMode=yes -c aes256-ctr -o MACs=hmac-sha2-256`. Target is root@192.168.56.101. Check command exit codes and use chmod 700 after transfer. Do not disable host-key checks.
+The exact policy is SENSORâ†’SENSOR/ALERT/HEARTBEAT; TELEMETRYâ†’TELEMETRY_REQ/SUBSCRIBE. No other source gains privileges. A valid ACTUATE reaches E_POLICY after earlier checks. CRC32 is corruption detection; the static token is demonstration-only authentication. Data encryption, a cryptographic MAC and persistent replay epochs are not claimed.
 
-Current diagnostic startup: `/tmp/p3-phase2/ipc_security_broker --duration=5 --test-handshake --log=/tmp/p3-phase2-demo`. Omit --test-handshake to disable diagnostic requests. Stop by bounded duration or SIGTERM to the exact owned PID. This binary is not yet a completed security gateway.
+Ordinary validation failures use MsgReply with the negative status,seq_ack=0. Transport-only errors use MsgError (for example ENOSYS/EMSGSIZE/ENOSPC). A receiving worker uniquely owns terminal completion. UNBLOCK pulse receivers do not reply; the owner checks MsgInfo flags. Expected departed-client errors are recorded without double replies or process crashes. A disconnect removes only its subscription/hints and ConnectDetach's its scoid; accepted source state survives.
 
-## Contracts
+## P4 interface package
 
-Frozen header, record, sensor message and ordinary reply sizes are 32/32/64/8 bytes. Preserve field order and original sample sequence/timestamp. CRC32/ISO-HDLC covers header bytes [0,28) and the exact payload, excluding crc. Initialize outgoing objects, including pad. The real P1 adapter matched this implementation on QNX. CRC detects accidental corruption; a static demonstration token is not cryptographic authentication.
+Include common/flood_msg.h. MSG_TELEMETRY_REQ is a header-only 32-byte request and success returns flood_telemetry_reply_t 176 bytes. MSG_SUBSCRIBE is flood_subscribe_msg_t 64 bytes with a registered opaque sigevent 32-byte payload. Full offsets/ownership/error semantics are in P3_TELEMETRY_INTERFACE.md and P3_EVENT_INTERFACE.md. These extensions are the requester-approved P3 baseline, pending actual P4 client adoption. Ordinary ACK ABI remains8 bytes.
 
-Production builds require explicit FLOOD_TOKEN_* configuration; no approved default is shipped. See P3_TOKEN_CONFIGURATION.md. Snapshot and subscription structures are still proposals, not production interfaces. Their drafts are under build/p3-verification/phase4 and phase5. Group confirmation is also required for P3_PHASE3_DECISIONS.md.
+Snapshot includes has_sensor, original sensor sample timestamp/sequence/water/risk, per-source high-water, accepted/rejected/per-code counts and duplicate/old counts. It includes the current successful query in accepted. has_sensor=0 means UNKNOWN. Event slots are bounded at 8; clients must register an updateable PULSE_ANOMALY event with this server connection, retain their subscribing thread/channel/connection and unregister on teardown. Pulse value is water level in millimetres. Pending notifications coalesce; consumers query the coherent snapshot when needed. P3 does not implement P4's production client, bridge, dashboard or experiment harness.
 
-The eight frozen error codes are E_VERSION=-1, E_LEN=-2, E_CRC=-3, E_TOKEN=-4, E_REPLAY=-5, E_STALE=-6, E_RANGE=-7, E_POLICY=-8. Only structural stages 1-4 have been newly implemented and tested independently; production broker security routing remains incomplete.
+## Reproduce and inspect
 
-## Member compatibility
+Follow SETUP.md. make test runs all common/P3 functional suites on QNX. make acceptance additionally measures 600 requests over at least 60 seconds and captures/parses a real kernel trace. make test-integration fetches/archive-checks the current member sources and verifies actual P1/P2/P3 paths without merging them. Test clients and malformed messages are confined to this local SIL prototype. Each suite starts a fresh bounded broker; sequence/state preconditions are deliberate.
 
-P1 ABI, CRC, immutable sample fields, 100-ms send timeout and approximately one-second reconnect were inspected. P1 currently sends the water-level anomaly pulse before the corresponding record. Future authorization must account for that order without treating a raw pulse as authenticated data. Logger/runtime compatibility mapping is documented in P3_COMMON_V1_HANDOFF.md. No P1 source was changed.
+P3_TRACEABILITY.md maps P3-01..11 to implementation functions, actual tests, statuses, raw paths and functional commits. P3_TIMING_VERIFICATION.md distinguishes CPU/elapsed/client/lock observations and gives all quantiles. P3_INTEGRATION_RESULTS.md separates actual production P1/P2/P3 results from P3-owned probes and missing P4. P3_DEMO.md gives the 90-second procedure. Report-ready text and verified source links are in P3_REPORT_NOTES.md; the group report itself was not edited.
 
-The exact origin/p2-actuator c37cbfc source tree was extracted using git archive into ignored build/p3-verification/phase7/p2-source-review. It was not merged or modified. Real P1/P2 production sources compiled against current common headers with an explicitly test-only configuration. A 3-second QNX flash run, resolution, seed 42 and broker absent, produced local CRITICAL at seq 12 / level 2603 mm and exited normally. One observed actuator latency was 25086 ns; this single short run does not establish a 20-ms deadline guarantee or complete fault acceptance.
+## Remaining owner dependencies and limits
 
-P4 sources and branch were unavailable in the fetched inventory. Full L3 cannot run. Do not substitute diagnostic clients for production telemetry. P1 out-of-order attempts are distinct from production broker E_REPLAY counts; the latter remain unmeasured.
+- P2 safety sources are available on origin/p2-actuator c37cbfc but absent from main. Their unchanged archive builds/runs; review/approve their integration separately rather than silently merging another member's work.
+- P4 branch, telemetry/bridge/harness/dashboard are absent in the latest fetched inventory. Full make all fails explicitly. No three-process/dashboard L3 PASS is claimed.
+- P1 must coordinate sender process restart when sequence restarts at 1 while broker stays alive, and its previously documented runtime-error fail-fast behavior. Reconnect itself retains replay history; broker restart resets in-memory state. Group production token values and P4 ABI adoption remain handoffs.
+- Initial standalone timing:600 successful replies, no timeout or observed CPU/response deadline violation. Observed maxima are not WCET proofs. Earlier P1/P2 stall_sampler functional recovery included a 505130803 ns actuator deadline miss; it remains recorded.
+- Momentics was not found on this laptop. Actual .kev and traceprinter application events are retained; System Profiler screenshot is blocked by missing IDE. GUI screenshots have not been fabricated.
 
-## Evidence and limitations
-
-See P3_TRACEABILITY.md for requirement statuses and commits. Raw evidence is under build/p3-verification/phase1, phase2, phase3, phase5 and phase7. These ignored files must accompany any final evidence package. No 60-second production security-broker run, telemetry burst, broker CPU/response/lock timing percentiles, application .kev or Momentics screenshot has been produced.
-
-## Interim 90-second demonstration
-
-1. 0-15 s: explain three QNX processes and local safety ownership.
-2. 15-40 s: show actual service registration, two server workers, priority 15/10 observations and concurrent diagnostic output.
-3. 40-60 s: show E_LEN/E_VERSION/E_CRC structural tests and receive truncation precedence.
-4. 60-75 s: show the isolated registered-event API probe, explicitly labelled as research rather than production subscription acceptance.
-5. 75-90 s: explain documentation-supported RTOS trade-offs and remaining integration decisions.
-
-The requested final demonstration of sensor acceptance, all eight rejects, replay rejection and production subscription cleanup is blocked until those features are implemented and tested. Do not present the interim procedure as final acceptance.
-
-## AI disclosure
-
-Codex assisted implementation, tests, QNX execution and documentation. Preserve accurate academic AI disclosure separately from Git authorship. P1/P2 source contributions remain attributed to their owners.
+All development uses p3-broker with small [P3] commits; completed compatible phases were regression-tested, merged and pushed to main under requester authorization. No PR, force push, AI co-author or unrelated member source change is part of this work.

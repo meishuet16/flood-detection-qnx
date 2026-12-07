@@ -1,0 +1,30 @@
+{
+  "resolution-normal": {
+    "p1_sent": 30,
+    "p1_accepted": 30,
+    "p1_rejected": 0,
+    "p1_replayed": 0,
+    "p1_out_of_order_attempts": 0,
+    "production_broker_E_REPLAY": 0,
+    "p1_timeouts": 0
+  },
+  "resolution-flash": {
+    "p1_sent": 30,
+    "p1_accepted": 30,
+    "p1_rejected": 0,
+    "p1_replayed": 0,
+    "p1_out_of_order_attempts": 0,
+    "production_broker_E_REPLAY": 0,
+    "p1_timeouts": 0
+  },
+  "baseline-normal": {
+    "p1_sent": 30,
+    "p1_accepted": 15,
+    "p1_rejected": 15,
+    "p1_replayed": 15,
+    "p1_out_of_order_attempts": 15,
+    "production_broker_E_REPLAY": 15,
+    "p1_timeouts": 0
+  },
+  "production_reconnect": "PASS: real P1/P2 process and two accepting broker generations; no P4 production"
+}

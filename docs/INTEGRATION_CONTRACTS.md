@@ -1,57 +1,42 @@
-# Integration contracts and pending dependencies
+# Integration contracts and owner dependencies
 
-Status: Phase 1 common v1 and Phase 2 basic IPC lifecycle are independently verified; full production integration is pending. Frozen requirements section 3.2/3.3 controls existing structures and constants. Additional proposals remain unapproved until group confirmation. No member production code is replaced with fixtures.
+Current P3 baseline is implemented and independently tested through Phases 3â€“6. The project requester approved the revised replay/timestamp/snapshot/subscription decisions. P1/P4 adoption remains distinct from that authorization; no member approval is invented. Older proposals are historical and do not block independent implementation.
 
-## TODO(P1): common runtime and logger adoption
+## Shared messages and accepted state
 
-- Locations: sensor_node/p1_runtime.c, p1_log.c/.h, p1_uplink_adapter.c/.h; main.c owns lifecycle.
-- Current status: existing P1 implementations are unchanged. They compile against the new headers where dependencies permit. P1 sensor-logic and ring-buffer tests pass on QNX. The real adapter produces CRC values identical to common/crc32.
-- Expected behavior: preserve sampler seq/sample_ts_ns unchanged, explicit priority-20 timer pulses, CPU 0 runmask, positive P1 runtime-error convention and bounded IPC timeout/reconnect. Common rt_* utilities use negative errno, so adapters must translate errors deliberately.
-- Proposed logger mapping: p1_log_emit -> tlog_emit; p1_log_emit_at -> tlog_emit_at with the original logical timestamp. Keep one writer per output file; initialize before producers and join producers before final flush. No logging/IPC under application-state locks.
-- Acceptance: existing P1 regression tests and lifecycle checks pass using real shared headers; sequence, timestamps, priorities and CSV semantics unchanged.
-- No compatibility edit to P1 is required or applied in Phase 1. Future direct adoption must be justified and tested.
+Existing native QNX x86_64 layouts remain header 32, sensor 32, sensor message64 and ordinary ACK 8. CRC-32/ISO-HDLC covers header bytes [0,28), then the exact received payload; initial/final XOR are 0xffffffff. Outgoing objects are zero-initialized. P1's real adapter matches this coverage. CRC detects accidental corruption; it is not a cryptographic MAC.
 
-## TODO(P2): integrate production safety sources
+Tokens are externally supplied as FLOOD_TOKEN_SENSOR/ACTUATOR/TELEMETRY/HARNESS; the production Makefile maps the sensor value to P1_SENSOR_TOKEN_VALUE. No production defaults are shipped. Fixture values in tests are explicitly local demonstration inputs. Static tokens are demonstration authentication and neither encryption nor protection against an attacker who knows them.
 
-- Locations: sensor_node/shared_state.h/.c, watchdog.h/.c, actuator.c and cpa_test.c; currently on origin/p2-actuator (c37cbfc), not main at the Phase 1 review.
-- Required interfaces: shared_state_init/publish/get/wait/ack/set_degraded/lock/unlock, wd_init/wd_kick and actuator_thread/watchdog_thread/cpa_test_thread, as frozen in shared section 3.7. Alarm state carries original seq and sample_ts_ns; level unit is mm.
-- Expected behavior: local safety remains independent of broker/telemetry; controlled CP-A uses the existing P1 semaphore hooks, one CPU, baseline NONE versus PI protocols, and copy-only resolution sections. Watchdog uses 250-ms ticks and lock-free heartbeat updates.
-- Acceptance: actual combined sensor_node build and L2 execution, correct priority/state/heartbeat behavior, measured sample-to-output deadline and controlled CP-A evidence. Existing remote P2 measurements state 2048 MB; repeat final comparisons at the agreed 1024 MB rather than relabeling results.
-- Makefile names actual production sources and fails explicitly while absent. No stubs are linked. This document does not authorize merging the unreviewed P2 branch automatically.
+Source-wide accepted sequence is strictly greater than the source high-water, shared across all its connections and message kinds. Rejects do not advance it. Equal means duplicate; lower means out-of-order; initial sequence 0 is replay but not an accepted-record duplicate. UINT32_MAX cannot wrap to1 within a live broker. Disconnect retains high-water/latest sensor/counters; broker process restart resets nonpersistent state. TODO(P1): coordinate a sender process restart that restarts sequence at 1 while the broker stays alive; no implicit epoch, persistent ledger or disconnect reset is invented.
 
-## TODO(P4): telemetry, subscriptions and host display
+CLOCK_MONOTONIC is used throughout. Header send time and immutable sample acquisition time are separate; zero/future times are stale, exact age 500 ms passes, sample later than send is stale. Validate before subtraction. h.seq must equal rec.seq. Water0..10000 mm, risk0..4, quality low four bits are checked. No undocumented rain/flow/temp/humidity physical range is imposed. Fault flags do not waive numeric checks.
 
-- Locations: telemetry/telemetry.c, bridge.c, harness.c, host/dashboard.py and P4 experiment scripts.
-- Current status: absent from current main; P3 does not implement these modules.
-- Inputs: latest validated sensor record, per-source metadata, accepted/reject counters and registered anomaly notifications. Outputs: configurable JSON UDP display (default host 192.168.56.1, port 5005), never actuator control.
-- Timing: aggregator/bridge priority 10 RR, 1-s aggregation, bounded 64-record queue, drops/high-water accounting and independent local safety.
-- Acceptance: periodic and registered async data reach the display; disconnect, burst and host-down tests preserve safety. Test-only snapshot clients must remain separate from production.
+## Telemetry and subscription extensions
 
-## Shared decisions pending group confirmation (P3 coordinates)
+The additive 176-byte flood_telemetry_reply_t and 64-byte flood_subscribe_msg_t are defined in common/flood_msg.h. See P3_TELEMETRY_INTERFACE.md and P3_EVENT_INTERFACE.md for offsets, ownership, capacities and failure semantics. These are approved for P3 implementation, pending P4 production-client adoption, not a claim of a frozen agreement from P4.
 
-### Reassessment after selective-publication instructions
+Telemetry requests are header-only; the response includes the request's ACK, coherent sensor data/original sample timestamp, has_sensor, per-source sequences and uint64 counters. Before first data, has_sensor=0 means UNKNOWN. Successful queries count as accepted. Short reply capacity returns EMSGSIZE without committing sequence; ordinary rejected ACKs retain 8-byte ABI.
 
-Do not block independent implementation on all earlier proposal items. The final shared requirements already mandate monotonically increasing sequence per source, immutable sensor seq/sample timestamps, the ordered validation pipeline, the exact access policy, four quality bits and water level 0..10000 mm. P1 already rejects zero/future sample times and uses a 500-ms freshness boundary. These existing definitions are implementation inputs, not new protocol approvals.
+Only source SENSOR can send SENSOR/ALERT/HEARTBEAT; only TELEMETRY can query/subscribe. ACTUATE always reaches E_POLICY after preceding validation stages succeed. No actuator/harness privileges are granted. SENSOR is the only kind that can publish sensor_rec_t. ALERT/HEARTBEAT are policy-authorized bounded messages and advance source sequence after validation, but do not replace sensor state or confer actuator authority.
 
-The private broker replay ledger now retains highest accepted sequence across connection closes; it is initialized only for a new broker process. This conservative in-memory behavior prevents reconnect from bypassing replay validation and does not introduce an epoch field or persistence ABI. Rejected messages never advance the ledger, and replay checking plus final acceptance are atomic. TODO(P1): confirm coordinated recovery when P1 itself restarts its sequence at 1 while the broker remains alive; no automatic sequence reset or new wire epoch is implemented. Broker restart does not promise persistent replay protection.
+Subscriptions use an opaque registered/updateable event and live subscribing thread/connection. Eight slots, one per connection; pending notifications coalesce to latest water-mm value. P1 flushes a pulse before sending the corresponding sensor message: a same-connection, matching-level hint must correlate with a subsequently accepted record within 500 ms. Hints alone cannot publish state. Disconnect releases only that connection's event/hints, waits for in-flight delivery, and detaches outside state locks. Actual P1 flash correlation is exercised by P3's separate probe; P4 production adoption remains pending.
 
-Remaining genuinely unspecified wire contracts are the telemetry snapshot/statistics reply and registered subscription payload/lifecycle. TODO(P4): confirm exact layouts and ownership in the phase4/phase5 proposals before declaring them frozen. This does not prevent independent source validation, policy, audit, state synchronization or sensor-path tests. Tokens remain externally configured with no production defaults; test fixture values are explicitly labelled.
+## Owner action table
 
-1. Telemetry snapshot/statistics and subscription payload C ABIs are not fully frozen. See P3_INTERFACE_PROPOSAL.md for proposed content; no additional wire structs are exported yet. Agree exact field types/order/size, bounded source/subscription slots, reply schema and payload-length rules before treating them as production contracts.
-2. Agree nonzero per-source demonstration values for FLOOD_TOKEN_SENSOR/ACTUATOR/TELEMETRY/HARNESS and distribute outside Git. Makefile maps P1_SENSOR_TOKEN_VALUE to the configured sensor value. Independent CRC test token 0x735431 is solely a local test fixture.
-3. Existing compatible CRC-32/ISO-HDLC hashes header bytes [0,28), then exact payload bytes with initial/final XOR 0xffffffff. Preserve the frozen native ABI and zero-initialize explicit pad in outgoing objects. Group acknowledgement is needed before dependent members replace their private adapters; the real P1 adapter already matches.
-4. Specify source identity binding and anti-replay lifetime across reconnect. Highest accepted sequence must not advance for rejected messages; resetting it on every disconnect can allow replays. Decide ownership/security semantics before broker state cleanup is frozen.
-5. Verify QNX SDP 8.0 registered-event requirements before implementing subscription lifecycle. Agree MsgRegisterEvent/MsgDeliverEvent association, cancellation, disconnect and unblock reply ownership. This is future protocol work, not a Phase 1 runtime acceptance claim.
+|Owner|Required action|Current evidence / limit|
+|---|---|---|
+|P1|Agree coordinated sender sequence restart; address documented runtime-error fail-fast hook|Immutable adapter/CRC/token fixture, normal acceptance and actual broker-restart reconnect tested; sender-restart reset deliberately refused|
+|P2 / integration owner|Review and approve integration of production safety files into main|origin/p2-actuator c37cbfc available; unmodified archive builds/runs with current P1/common/P3. P3 does not merge that member's unfinished/unapproved branch|
+|P4|Provide telemetry/bridge/harness/dashboard and adopt exact snapshot/registered-event interfaces|No P4 branch/modules in latest fetched inventory. P3 test clients are not production substitutes|
+|P1/P2/P4|Review stall_sampler latency semantics before deadline claims|Earlier broker-absent watchdog recovery recorded a real 505130803 ns latency/deadline miss; preserved below|
+|Member with Momentics|Open retained .kev and capture actual System Profiler screenshot if needed|Valid trace and traceprinter output available; IDE not found on this laptop|
 
-## Publication and ownership
+## Publication and evidence
 
-The final workflow override authorizes safe normal phase merges/pushes without a PR after relevant QNX acceptance and regression checks. Keep p3-broker as the development branch. Do not force-push, bypass protection or overwrite member work. Full-system blockers from absent member modules must remain explicit; independent common-v1 acceptance does not mean full-system PASS.
+Phases3â€“6 were independently tested and published to p3-broker/main only after relevant QNX regression. No force push, history rewrite, PR or AI co-author is used. Development continues on p3-broker. P3-owned Makefile/common/tests/docs changes do not replace member production code. Codex assistance must be disclosed in the group's academic AI declaration. Full three-process/dashboard L3 remains BLOCKED until the actual member dependencies are integrated. P3 independent PASS is not L3 PASS.
 
-Phase 1 implementation touched common/, P3 tests, Makefile and P3 documentation only. No P1/P2/P4 production files were modified. Codex assisted the work and QNX verification; preserve this disclosure for the academic AI declaration.
-
-## P3 Phase 2 status
-
-broker/broker.c now registers flood_broker and runs two FIFO-25 receivers on one name_attach channel. Only the explicit --test-handshake diagnostic is enabled for tests; it is disabled by default. Frozen flood application requests are rejected with E_POLICY and are never stored as accepted data. Native CONNECT, length/transport errors, pulses and bounded shutdown are supported. This is basic P3-01/02/03 and request-lifecycle evidence only, not completed P3-06 security validation. See P3_PHASE2_HANDOFF.md for actual tests and remaining work.
+A 200-request test exposed 144 dropped broker audit rows with the default 256-entry logger. The broker uses 2048 bounded rows; other modules keep 256. The original failure is preserved at phase3/initial-concurrent-queue-overflow.txt; passing workloads require zero broker audit drops. No disk work was moved into state locks.
 
 ## P2 supplement: verified dependencies and analysis contract
 
@@ -96,7 +81,7 @@ P2's cpa_test_thread owns the controlled priority-22 hog; P4's external cpu_hog 
 | cpa_test | CPA_TRIGGER | trial number | test risk | ns spent in publish |
 | cpa_hog | HOG_START / HOG_END | trial number | 22 | busy ns |
 
-LOCK_REQ/LOCK_GOT/LOCK_REL come from P1 uplink. Stderr summaries are ACTUATOR_SUMMARY, ACTUATOR_EXEC_HIST_0.1ms, WATCHDOG_SUMMARY and CPA_TEST_SUMMARY. Names containing WCET are existing event names; their observed measurements are not mathematically proven WCET. ClockCycles-based wake-to-output elapsed time can include preemption; do not relabel it as isolated CPU execution time.
+LOCK_REQ/LOCK_GOT/LOCK_REL come from P1 uplink. Stderr summaries are ACTUATOR_SUMMARY, ACTUATOR_EXEC_HIST_0.1 ms, WATCHDOG_SUMMARY and CPA_TEST_SUMMARY. Names containing WCET are existing event names; their observed measurements are not mathematically proven WCET. ClockCycles-based wake-to-output elapsed time can include preemption; do not relabel it as isolated CPU execution time.
 
 ### Existing stall hook and actual compatibility result
 
@@ -107,11 +92,3 @@ The unmodified P1/P2 branch binary was transferred using AES-256 and run on QNX 
 The same run reported one DEADLINE_MISS: latency_max_ns=505130803 on the DEGRADED transition using the old triggering sample. This limitation must be preserved and reviewed by P1/P2/P4; no deadline, logging field or P2 implementation was changed to hide it. Evidence: build/p3-verification/p2-supplement/stall.txt and stall.csv. No full L3 or all-deadlines-pass claim is made.
 
 The exact P1/P2 source set was additionally linked with common/crc32.c, common/rt_util.c and common/tlog.c using C11/_QNX_SOURCE/Wall/Wextra/Werror. The build had no duplicate symbols or unresolved references, and a 2-second normal QNX smoke run exited successfully. Evidence: build/p3-verification/p2-supplement/build-with-common.txt and common-smoke.txt. This still uses an explicit test-only token, not an approved production token.
-
-## Approved P3 implementation baseline (latest continuation instruction)
-
-The user has approved the revised Phase 3-5 proposals as P3's implementation baseline. This is not approval attributed to P1 or P4. Earlier statements requiring a pause of all independent work are superseded. Implement the proposed 176-byte telemetry reply and 64-byte registered subscription request, and document them for member review. TODO(P4): confirm actual production-client adoption. TODO(P1): confirm sender sequence restart coordination and pulse/record correlation in the integrated run. None of these member handoffs prevents P3-owned implementation and QNX testing now.
-
-Phase 3 sensor-path validation has all nine ordered stages, source policy and PID/UID audit, with short atomic state transactions and no logging or IPC under its lock. Known-source tokens may be supplied by build configuration or environment; absent tokens deny source requests. No production default values are shipped. Allowed but not yet implemented operations currently return ENOTSUP without acceptance or replay advancement.
-
-A 200-request concurrent run exposed logger starvation (144 dropped audit rows) at the original default capacity 256. The broker now uses a fixed 2048-row buffer; other applications retain the shared default 256. This bounds memory while covering the declared burst without moving disk I/O onto receive threads. Original failure evidence is retained as phase3/initial-concurrent-queue-overflow.txt; acceptance requires zero audit drops in the tested workload.
