@@ -1,6 +1,6 @@
 # P3 telemetry interface v1
 
-Status: requester-approved P3 implementation baseline. P4 owner adoption remains pending; this document does not imply P4 or full group approval.
+Status: this is the requester-approved P3 interface baseline. Current P4 source reads the shared snapshot and uses the subscription path, but its production build and end-to-end dashboard behavior remain unverified.
 
 ## Request
 
@@ -47,4 +47,4 @@ p3_monitor --duration=30 --interval-ms=1000
 
 The monitor uses the native broker service, increments a shared source-wide telemetry sequence, registers and receives the anomaly event on its live connection, and prints actual data/freshness/counters. It is a P3 diagnostic utility, not P4's production client or dashboard.
 
-On the final QNX test run, 200 telemetry queries completed in 5,946,177 ns. This is one measured burst, not a WCET guarantee. The partial production flash run showed a P1 record at 2603 mm, risk CRITICAL, followed by an asynchronously received PULSE_ANOMALY carrying 2603 mm. P4 must confirm adoption and perform production bridge/dashboard verification.
+In the recorded QNX run, 200 telemetry queries completed in 5,946,177 ns; a later acceptance run also passed its concurrent 200-query snapshot check. These are measured runs, not WCET guarantees. The P3 monitor received the P1 flash anomaly at 2603 mm. P4 source currently timestamps rows with snapshot_ts_ns and does not forward latest_sensor.sample_ts_ns or an explicit freshness state through UDP; full bridge/dashboard verification remains outstanding.
