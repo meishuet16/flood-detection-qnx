@@ -1,6 +1,16 @@
 # Integration contracts and owner dependencies
 
-Current P3 baseline was independently audited and tested through Phase 9 on 8 December 2026. Tested integrated P3 candidate is c7c89a7989e05888c9d3fc278ee54780547ba083; its P3 implementation files are unchanged from 484570013ac9f330c810b725771d80d7d13dd15b. The requester-approved replay, timestamp, telemetry and subscription choices are implemented in P3; P4 owner adoption remains pending. P3's final verdict is implementation complete with specific verification limitations: ALERT/HEARTBEAT remain temporary ENOTSUP until their payload semantics are agreed, and full P4 production integration has not passed.
+## Final pre-merge audit — 2026-12-08
+
+P3 branch is pushed; see PR #5 for its current head. Full functional QNX tests used 3980fa97c5ae364c16b54bb9ce8a6ab01046d210. The only later source diff removes an extra blank line from the P3 reply-failure test runner; that targeted QNX test passed on source head 4d498aa. P3 PR #5 is open against main and is not merged. origin/main is 61bdc8148def24e998d05b8c43247bee226daf2d, an ancestor of p3-broker. P2 PR #3 and P4 PR #4 are already merged.
+
+QNX SDP 8.0 x86_64: make test, test-security, test-telemetry, test-events, test-recovery, acceptance, test-integration and test-reply-failure passed. The long run handled 600 requests over 60.000332694 seconds (540 sensor, 60 telemetry), with zero failures, timeouts or response deadline violations. Actual timing is measured evidence, not a mathematical WCET proof.
+
+The current make all gate fails under -Werror in P4-owned telemetry/telemetry.c: AF_INET is undeclared and risk_from_level is unused. A private-copy QNX compile probe passed after adding sys/socket.h and removing the unused helper; P4 source was not modified. P4 also needs to carry sample timestamp or QNX-computed age/freshness through UDP to the dashboard. Full production L3/L4 remain unpassed; P3-05 remains partial because ALERT/HEARTBEAT are temporary ENOTSUP pending payload semantics.
+
+Requester approval of P4's interface baseline is recorded; P4 owner adoption remains pending. The manual-ack integration run logged 50 sampler records, but seq 50 had no FUSE/uplink event before shutdown; seq 1–49 received MSG_OK and the broker had zero rejects/timeouts. P1 shutdown drain is the remaining follow-up if 50/50 delivery is required.
+
+Current P3 baseline was independently audited and tested through Phase 9 on 8 December 2026. Tested integrated P3 candidate is 3980fa97c5ae364c16b54bb9ce8a6ab01046d210; its P3 implementation files are unchanged from 484570013ac9f330c810b725771d80d7d13dd15b. The requester-approved replay, timestamp, telemetry and subscription choices are implemented in P3; P4 owner adoption remains pending. P3's final verdict is implementation complete with specific verification limitations: ALERT/HEARTBEAT remain temporary ENOTSUP until their payload semantics are agreed, and full P4 production integration has not passed.
 
 ## Shared messages and accepted state
 
@@ -34,13 +44,13 @@ Subscriptions use an opaque registered/updateable event and live subscribing thr
 
 ## Publication and evidence
 
-Earlier P3 phases have historical publications to main; those actions do not authorize future main changes. The current instruction is to commit and push P3 work only on p3-broker, with no main merge/push absent new explicit authorization. Final integrated candidate c7c89a7989e05888c9d3fc278ee54780547ba083 was tested against origin/main 61bdc8148def24e998d05b8c43247bee226daf2d, which contains P1 and the P2 merge from PR #3, plus P4 source from PR #4. P2 source tip b56aa9ecc723b70fa64680cda55c6dfbb4481f14 was included unchanged. P4 production integration has not passed and owner adoption remains pending. Independent P3 PASS is not L3 PASS.
+Earlier P3 phases have historical publications to main. This final publication instruction explicitly authorizes a PR-only integration cycle, with merge permitted only after the full QNX make all gate and applicable review requirements pass. PR #5 is open; no main changes were made because the P4 build gate failed. Final integrated candidate 3980fa97c5ae364c16b54bb9ce8a6ab01046d210 was tested against origin/main 61bdc8148def24e998d05b8c43247bee226daf2d, which contains P1 and the P2 merge from PR #3, plus P4 source from PR #4. P2 source tip b56aa9ecc723b70fa64680cda55c6dfbb4481f14 was included unchanged. P4 production integration has not passed and owner adoption remains pending. Independent P3 PASS is not L3 PASS.
 
 A 200-request test previously exposed 144 dropped broker audit rows with a 256-entry logger. The broker now uses a bounded 2048-entry logger; the final 600-request run recorded zero audit, logger or event-log drops.
 
 ## Phase 9 final source snapshot
 
-Latest fetched refs are origin/main 61bdc8148def24e998d05b8c43247bee226daf2d, origin/p1-sensor ebdff3a27b964de8e26f81e94eed3a36f7ee566b, origin/p2-actuator b56aa9ecc723b70fa64680cda55c6dfbb4481f14 and origin/p4-telemetry 7ff2e633fa2d911acc19739f87bdbade93fdfd31. Main includes P1 and P2 via PR #3; P4 remains from PR #4. P1's sequence-correlated anomaly marker passed the QNX flash integration. Integrated P3 candidate tested was c7c89a7989e05888c9d3fc278ee54780547ba083.
+Latest fetched refs are origin/main 61bdc8148def24e998d05b8c43247bee226daf2d, origin/p1-sensor ebdff3a27b964de8e26f81e94eed3a36f7ee566b, origin/p2-actuator b56aa9ecc723b70fa64680cda55c6dfbb4481f14 and origin/p4-telemetry 7ff2e633fa2d911acc19739f87bdbade93fdfd31. Main includes P1 and P2 via PR #3; P4 remains from PR #4. P1's sequence-correlated anomaly marker passed the QNX flash integration. Integrated P3 candidate tested was 3980fa97c5ae364c16b54bb9ce8a6ab01046d210.
 
 The final make acceptance passed after the P2 main merge: 600 requests over 60.000564539 seconds, 600 successful replies and zero timeouts, application rejects, unexpected failures or observed CPU/response-budget violations. The P3-only standalone broker/monitor run and real P1/P2/P3 scenario run also passed their stated checks. Raw evidence is under ignored build/p3-verification/phase6, phase8 and phase9 directories.
 

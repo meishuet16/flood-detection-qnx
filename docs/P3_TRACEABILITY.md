@@ -1,6 +1,16 @@
 # P3 Requirement Traceability
 
-Audit date: 8 December 2026. Tested integrated candidate: c7c89a7989e05888c9d3fc278ee54780547ba083. P3 implementation files are unchanged from source commit 484570013ac9f330c810b725771d80d7d13dd15b. Target: QNX 8.0 x86_64 in the existing VirtualBox VM (1 vCPU, 1024 MiB). These statuses apply to P3-owned behavior only; they do not imply full-group L3 or L4 completion.
+## Final pre-merge audit — 2026-12-08
+
+P3 branch is pushed; see PR #5 for its current head. Full functional QNX tests used 3980fa97c5ae364c16b54bb9ce8a6ab01046d210. The only later source diff removes an extra blank line from the P3 reply-failure test runner; that targeted QNX test passed on source head 4d498aa. P3 PR #5 is open against main and is not merged. origin/main is 61bdc8148def24e998d05b8c43247bee226daf2d, an ancestor of p3-broker. P2 PR #3 and P4 PR #4 are already merged.
+
+QNX SDP 8.0 x86_64: make test, test-security, test-telemetry, test-events, test-recovery, acceptance, test-integration and test-reply-failure passed. The long run handled 600 requests over 60.000332694 seconds (540 sensor, 60 telemetry), with zero failures, timeouts or response deadline violations. Actual timing is measured evidence, not a mathematical WCET proof.
+
+The current make all gate fails under -Werror in P4-owned telemetry/telemetry.c: AF_INET is undeclared and risk_from_level is unused. A private-copy QNX compile probe passed after adding sys/socket.h and removing the unused helper; P4 source was not modified. P4 also needs to carry sample timestamp or QNX-computed age/freshness through UDP to the dashboard. Full production L3/L4 remain unpassed; P3-05 remains partial because ALERT/HEARTBEAT are temporary ENOTSUP pending payload semantics.
+
+Requester approval of P4's interface baseline is recorded; P4 owner adoption remains pending. The manual-ack integration run logged 50 sampler records, but seq 50 had no FUSE/uplink event before shutdown; seq 1–49 received MSG_OK and the broker had zero rejects/timeouts. P1 shutdown drain is the remaining follow-up if 50/50 delivery is required.
+
+Audit date: 8 December 2026. Tested integrated candidate: 3980fa97c5ae364c16b54bb9ce8a6ab01046d210. P3 implementation files are unchanged from source commit 484570013ac9f330c810b725771d80d7d13dd15b. Target: QNX 8.0 x86_64 in the existing VirtualBox VM (1 vCPU, 1024 MiB). These statuses apply to P3-owned behavior only; they do not imply full-group L3 or L4 completion.
 
 Raw QNX evidence remains in the ignored build/p3-verification directory. The final independent acceptance run was executed after the last P3 source change. The final P1/P2/P3 integration run used origin/main 61bdc8148def24e998d05b8c43247bee226daf2d (P1 plus P2 merged by PR #3), P2 source commit b56aa9ecc723b70fa64680cda55c6dfbb4481f14, and P4 source origin/p4-telemetry 7ff2e633fa2d911acc19739f87bdbade93fdfd31 for build/compatibility inventory. P2-owned files were not changed by P3.
 

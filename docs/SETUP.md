@@ -1,5 +1,15 @@
 # P3 QNX Setup and Run Guide
 
+## Final pre-merge audit — 2026-12-08
+
+P3 branch is pushed; see PR #5 for its current head. Full functional QNX tests used 3980fa97c5ae364c16b54bb9ce8a6ab01046d210. The only later source diff removes an extra blank line from the P3 reply-failure test runner; that targeted QNX test passed on source head 4d498aa. P3 PR #5 is open against main and is not merged. origin/main is 61bdc8148def24e998d05b8c43247bee226daf2d, an ancestor of p3-broker. P2 PR #3 and P4 PR #4 are already merged.
+
+QNX SDP 8.0 x86_64: make test, test-security, test-telemetry, test-events, test-recovery, acceptance, test-integration and test-reply-failure passed. The long run handled 600 requests over 60.000332694 seconds (540 sensor, 60 telemetry), with zero failures, timeouts or response deadline violations. Actual timing is measured evidence, not a mathematical WCET proof.
+
+The current make all gate fails under -Werror in P4-owned telemetry/telemetry.c: AF_INET is undeclared and risk_from_level is unused. A private-copy QNX compile probe passed after adding sys/socket.h and removing the unused helper; P4 source was not modified. P4 also needs to carry sample timestamp or QNX-computed age/freshness through UDP to the dashboard. Full production L3/L4 remain unpassed; P3-05 remains partial because ALERT/HEARTBEAT are temporary ENOTSUP pending payload semantics.
+
+Requester approval of P4's interface baseline is recorded; P4 owner adoption remains pending. The manual-ack integration run logged 50 sampler records, but seq 50 had no FUSE/uplink event before shutdown; seq 1–49 received MSG_OK and the broker had zero rejects/timeouts. P1 shutdown drain is the remaining follow-up if 50/50 delivery is required.
+
 Last verified: 8 December 2026 on the current Windows laptop and its QNX 8.0 x86_64 VirtualBox target.
 
 ## Verified environment
@@ -95,3 +105,7 @@ Do not use make all as a P3-only build. It includes P4 production telemetry sour
 - Monitor says NO DATA: this is expected for standalone P3 when no sensor_node is running. Use make test-integration for real sensor records.
 - To stop the manual demo, the script sends SIGTERM, waits for the broker, and confirms /dev/name/local/flood_broker was removed. The QNX test runners also stop only the processes they launched.
 - make clean removes build/common-v1 only; it does not delete saved QNX evidence under build/p3-verification.
+
+## Private demonstration token setup
+
+A proposed local configuration is prepared outside this repository but is not yet group-approved. Use it only for private SIL runs; do not copy the actual values into this guide or Git. The Makefile maps FLOOD_TOKEN_SENSOR to P1_SENSOR_TOKEN_VALUE. Source the matching QNX runtime environment before starting the broker. Documentation examples must use placeholders only. Static tokens are demonstration authentication, not production cryptography.

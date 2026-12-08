@@ -1,5 +1,15 @@
 # Available-Member Integration Results
 
+## Final pre-merge audit — 2026-12-08
+
+P3 branch is pushed; see PR #5 for its current head. Full functional QNX tests used 3980fa97c5ae364c16b54bb9ce8a6ab01046d210. The only later source diff removes an extra blank line from the P3 reply-failure test runner; that targeted QNX test passed on source head 4d498aa. P3 PR #5 is open against main and is not merged. origin/main is 61bdc8148def24e998d05b8c43247bee226daf2d, an ancestor of p3-broker. P2 PR #3 and P4 PR #4 are already merged.
+
+QNX SDP 8.0 x86_64: make test, test-security, test-telemetry, test-events, test-recovery, acceptance, test-integration and test-reply-failure passed. The long run handled 600 requests over 60.000332694 seconds (540 sensor, 60 telemetry), with zero failures, timeouts or response deadline violations. Actual timing is measured evidence, not a mathematical WCET proof.
+
+The current make all gate fails under -Werror in P4-owned telemetry/telemetry.c: AF_INET is undeclared and risk_from_level is unused. A private-copy QNX compile probe passed after adding sys/socket.h and removing the unused helper; P4 source was not modified. P4 also needs to carry sample timestamp or QNX-computed age/freshness through UDP to the dashboard. Full production L3/L4 remain unpassed; P3-05 remains partial because ALERT/HEARTBEAT are temporary ENOTSUP pending payload semantics.
+
+Requester approval of P4's interface baseline is recorded; P4 owner adoption remains pending. The manual-ack integration run logged 50 sampler records, but seq 50 had no FUSE/uplink event before shutdown; seq 1–49 received MSG_OK and the broker had zero rejects/timeouts. P1 shutdown drain is the remaining follow-up if 50/50 delivery is required.
+
 Audit date: 8 December 2026. This document distinguishes P3 verification from full production L3/L4 acceptance.
 
 ## Exact source revisions
@@ -8,7 +18,7 @@ Audit date: 8 December 2026. This document distinguishes P3 verification from fu
 |---|---|---|
 | P1 | origin/main 61bdc8148def24e998d05b8c43247bee226daf2d (includes the unchanged P1 source and P2 merged by PR #3); origin/p1-sensor ebdff3a27b964de8e26f81e94eed3a36f7ee566b has documentation-only updates relative to the tested P1 files | Actual sensor_node and uplink |
 | P2 | origin/main PR #3 merge; source commit b56aa9ecc723b70fa64680cda55c6dfbb4481f14 | Production safety files tested unchanged in an isolated QNX integration workspace |
-| P3 | c7c89a7989e05888c9d3fc278ee54780547ba083 | Broker and P3 test/diagnostic clients; P3 source code unchanged since 4845700 |
+| P3 | 3980fa97c5ae364c16b54bb9ce8a6ab01046d210 | Broker and P3 test/diagnostic clients; P3 source code unchanged since 4845700 |
 | P4 | origin/p4-telemetry 7ff2e633fa2d911acc19739f87bdbade93fdfd31, merged to main by PR #4 | Build inventory and contract review; full production run did not pass |
 
 P2 source commit b56aa9e is now merged into main through PR #3 and was tested unchanged. P3 changed no P1/P2/P4 production source.
