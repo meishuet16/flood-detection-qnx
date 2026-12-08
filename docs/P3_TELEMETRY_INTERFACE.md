@@ -1,6 +1,6 @@
 # P3 telemetry interface v1
 
-Status: this is the requester-approved P3 interface baseline. Current P4 source reads the shared snapshot and uses the subscription path, but its production build and end-to-end dashboard behavior remain unverified.
+Status: the requester-approved ABI is implemented and verified against the current P4 production client on QNX 8.0 x86_64. Production Mode C and Windows Dashboard checks used production broker, sensor_node and telemetry_genai_client binaries built from main revision 02b457d75e51c9261df205dfbc915c977c62bcb3. See the external P3 handoff package for raw QNX logs and the exact analyzer output.
 
 ## Request
 
@@ -33,18 +33,32 @@ The complete reply is zero-initialized, including reserved fields and padding. O
 
 Validation, sequence check/update, application acceptance/rejection accounting and coherent snapshot copy are atomic under the state mutex. No IPC, clock query, CRC calculation, logging, formatting or disk I/O occurs while that state mutex is held. Insufficient successful-reply buffer capacity returns transport EMSGSIZE before state commit and does not advance the request sequence. An application security rejection returns an 8-byte negative-status ACK.
 
-snapshot_ts_ns is sampled immediately after the coherent state copy; it is not the exact acquisition time of every field. latest_sensor.sample_ts_ns remains the sensor acquisition time. has_sensor means at least one valid sample has been accepted; it does not promise that the latest sample is fresh. A consumer should display NO DATA when has_sensor is zero, STALE DATA when sample age exceeds 500 ms, and otherwise current data. Exactly 500 ms remains fresh; zero and future timestamps are stale.
+snapshot_ts_ns is sampled immediately after the coherent state copy; it is not the exact acquisition time of every field. latest_sensor.sample_ts_ns remains the sensor acquisition time. has_sensor means at least one valid sample has been accepted; it does not promise that the latest sample is fresh. A consumer should display NO DATA when has_sensor is zero, STALE DATA when sample age exceeds 500 ms, and CURRENT DATA otherwise. Exactly 500 ms remains fresh; zero and future timestamps are stale.
 
 If MsgReply fails after acceptance, broker state remains committed and is not rolled back. Acceptance and client delivery are different facts. A same-sequence retry is E_REPLAY. A controlled QNX fault-injection test observed ESRCH after acceptance and confirmed this behavior.
 
-## Example and measured verification
+## Shared validation and access policy
 
-P3 diagnostic monitor example on the configured QNX target:
+The frozen x86_64 layouts are a 32-byte header, 32-byte sensor record, 64-byte sensor message and 8-byte ordinary ACK. CRC-32/ISO-HDLC covers header bytes [0,28), followed by the exact payload bytes; the initial and final XOR values are 0xffffffff. CRC detects accidental corruption; it is not a cryptographic MAC. Outgoing message and reply structures are zero-initialized.
 
-~~~sh
+Each source has one strictly increasing high-water sequence shared across connections and message kinds. Rejected requests do not advance it. Equal sequence is a duplicate only after a valid sequence has already been accepted; an initial sequence of zero is rejected as E_REPLAY but is not counted as a duplicate. A lower sequence is out of order. UINT32_MAX cannot wrap to 1 while a broker remains live. Disconnect preserves sequence and sensor state. If a sender resets its sequence, coordinate a broker restart first; persistence across broker process restart is outside this prototype.
+
+Validation uses CLOCK_MONOTONIC. Header send time and sample acquisition time are distinct. Zero and future timestamps are stale, exactly 500 ms is fresh, and sample time later than send time is stale. Check timestamp ordering before subtraction. For MSG_SENSOR, h.seq must equal rec.seq. Water level is 0 through 10000 mm, risk is 0 through 4, and the P1 quality bits are bit 0 stale, bit 1 out-of-range, bit 2 injected-noise and bit 3 missing. These four flags are accepted and preserved; bits above bit 3 are rejected. No undocumented rain, flow, temperature or humidity ranges are imposed.
+
+The ACL allows SRC_SENSOR to send SENSOR, ALERT and HEARTBEAT; SRC_TELEMETRY may send TELEMETRY_REQ and SUBSCRIBE. ACTUATE is always prohibited and returns E_POLICY after higher-precedence validation succeeds. No extra source privileges are granted. SENSOR is the only implemented operation that updates the accepted sensor record. ALERT and HEARTBEAT currently return transport ENOTSUP after structural, integrity, source, replay, freshness and ACL validation because the shared wire contract has no agreed payload/application semantics. They are not accepted, do not advance sequence state, and do not increment accepted or rejection counters. P1 watchdog heartbeats currently use P2 local shared state and are not sent to the broker. ALERT/HEARTBEAT semantics remain pending member agreement.
+
+## Production verification
+
+The formal-duration production normal run used a 10-second warm-up and 60-second measurement on QNX. The analyzer found 600 measured sensor samples, 892 accepted requests at broker shutdown, zero rejected requests, zero queue drops and zero log drops. P4 sent 70 UDP packets with zero send failures. A complementary production lifecycle run showed NO DATA before P1 started, CURRENT DATA while P1 samples were fresh, and STALE DATA after the sensor stopped. The QNX P4 client registered its event and queried the full snapshot after an actual P1 flash anomaly.
+
+P3 diagnostic monitor example:
+
+~~~
 p3_monitor --duration=30 --interval-ms=1000
 ~~~
 
-The monitor uses the native broker service, increments a shared source-wide telemetry sequence, registers and receives the anomaly event on its live connection, and prints actual data/freshness/counters. It is a P3 diagnostic utility, not P4's production client or dashboard.
+This monitor is for P3-only diagnosis. Do not run it concurrently with P4 production telemetry because both use the SRC_TELEMETRY source-wide sequence. Production Dashboard and P4 acceptance results are summarized in docs/SETUP.md and the external integration evidence.
 
-In the recorded QNX run, 200 telemetry queries completed in 5,946,177 ns; a later acceptance run also passed its concurrent 200-query snapshot check. These are measured runs, not WCET guarantees. The P3 monitor received the P1 flash anomaly at 2603 mm. P4 source currently timestamps rows with snapshot_ts_ns and does not forward latest_sensor.sample_ts_ns or an explicit freshness state through UDP; full bridge/dashboard verification remains outstanding.
+## Counter interpretation
+
+accepted counts all successfully accepted implemented application requests, including telemetry requests and subscriptions; it is not the sensor sample count. BROKER_STATS and the telemetry snapshot are cumulative since broker start. host/analyze.py reports a measured-window delta only when pre-window and in-window counter snapshots are available; otherwise it reports the cumulative snapshot and labels the scope. QUEUE_FINAL describes the whole telemetry process and may occur after the measurement window; the analyzer labels it whole-run.
