@@ -56,6 +56,13 @@ test ! -e /dev/name/local/flood_broker
  assert {int(r["value2"]) for r in rejected}==set(range(-8,0))
  assert all(re.search(r"src=\d+ code=-[1-8] reason=\w+ pid=[1-9]\d* uid=\d+ peer_error=0",r["note"]) for r in rejected)
  assert [int(r["seq"]) for r in accepted]==[100,101,102]
+ alert_enotsup=re.search(r"CASE reserved_MSG_ALERT expected_transport=ENOTSUP actual_errno=(\d+) PASS",out)
+ heartbeat_enotsup=re.search(r"CASE reserved_MSG_HEARTBEAT expected_transport=ENOTSUP actual_errno=(\d+) PASS",out)
+ assert alert_enotsup and heartbeat_enotsup and alert_enotsup.group(1)==heartbeat_enotsup.group(1)
+ enotsup_code=int(alert_enotsup.group(1))
+ unsupported=[r for r in rows if r["event"]=="MSG_UNSUPPORTED" and int(r["value1"])==1 and int(r["value2"])==enotsup_code]
+ assert [int(r["seq"]) for r in unsupported]==[103,104]
+ assert all(re.search(r"src=1 code=\d+ reason=unsupported_or_transport pid=[1-9]\d* uid=\d+ peer_error=0",r["note"]) for r in unsupported)
  counts=dict(re.findall(r"code([1-8])=(\d+)",out))
  assert len(counts)==8
  for i in range(1,9): assert int(counts[str(i)])==sum(int(row["value2"])==-i for row in rejected)
@@ -76,6 +83,6 @@ test ! -e /dev/name/local/flood_broker
  server=re.search(r"SECURITY_STATE accepted=(\d+) rejected=(\d+).*latest_seq=200 latest_level=1200",concurrent)
  assert client and server and client.groups()==server.groups()
  assert "terminal_failures=0" in concurrent and "log_drops=0" in concurrent and "BROKER_STOP result=0" in concurrent
- print("PASS QNX eight reject codes, precedence, P1 adapter acceptance, atomic nonreplacement, reconnect replay retention and peer PID/UID audit")
+ print("PASS QNX eight reject codes, precedence, P1 adapter acceptance, reserved-message ENOTSUP/state isolation, atomic nonreplacement, reconnect replay retention and peer PID/UID audit")
 
 if __name__=="__main__": main()
