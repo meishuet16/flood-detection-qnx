@@ -72,4 +72,3 @@ test ! -e /dev/name/local/flood_broker
 
 if __name__ == "__main__":
     main()
-
