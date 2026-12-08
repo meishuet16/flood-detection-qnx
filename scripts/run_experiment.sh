@@ -45,6 +45,7 @@ vm_cpus=$VM_CPUS
 vm_ram_mb=$VM_RAM_MB
 vm_network=$VM_NETWORK
 qnx_version=$QNX_VERSION
+token_source=$TOKEN_SOURCE
 host_ip=$HOST_IP
 host_port=$HOST_PORT
 trace=traces/system.kev
