@@ -15,6 +15,14 @@ if [ "$SCENARIO" = stall_sampler ]; then
 fi
 RUN_SECONDS=$((DURATION + RUN_WARMUP))
 BROKER_SECONDS=$((RUN_SECONDS + 15))
+# RUN_START is emitted by telemetry after sensor_node has already started.
+# Keep the sensor alive through the telemetry measurement endpoint, including
+# the bounded ten-second telemetry-start wait below. The analyzer still limits
+# all reported measurements to RUN_START + warm-up + measured duration.
+TELEMETRY_LAUNCH_DELAY=1
+TELEMETRY_START_TIMEOUT=10
+SENSOR_SHUTDOWN_SLACK=$((TELEMETRY_LAUNCH_DELAY + TELEMETRY_START_TIMEOUT + 1))
+SENSOR_SECONDS=$((RUN_SECONDS + SENSOR_SHUTDOWN_SLACK))
 RUN_ID="$(date '+%Y%m%d_%H%M%S')_${MODE}_${SCENARIO}_r${REPLICATE}"
 RUN_DIR="$P4_RUN_ROOT/$RUN_ID"
 TRACE_DIR="$RUN_DIR/traces"
@@ -41,6 +49,12 @@ seed=$SEED
 warmup_s=$RUN_WARMUP
 measured_duration_s=$DURATION
 process_duration_s=$RUN_SECONDS
+sensor_process_duration_s=$SENSOR_SECONDS
+telemetry_process_duration_s=$RUN_SECONDS
+broker_process_duration_s=$BROKER_SECONDS
+telemetry_launch_delay_s=$TELEMETRY_LAUNCH_DELAY
+sensor_shutdown_slack_s=$SENSOR_SHUTDOWN_SLACK
+measurement_start=telemetry_RUN_START_plus_warmup
 vm_cpus=$VM_CPUS
 vm_ram_mb=$VM_RAM_MB
 vm_network=$VM_NETWORK
@@ -103,11 +117,11 @@ if [ "$SCENARIO" = kill_broker ] || [ "$SCENARIO" = kill_telemetry ] ||
     SENSOR_SCENARIO=normal
 fi
 "$P4_APP_DIR/sensor_node" \
-    "--mode=$MODE" "--duration=$RUN_SECONDS" "--seed=$SEED" \
+    "--mode=$MODE" "--duration=$SENSOR_SECONDS" "--seed=$SEED" \
     "--scenario=$SENSOR_SCENARIO" "--log=$RUN_DIR" \
     > "$RUN_DIR/sensor_node.stdout.log" 2>&1 &
 sensor_pid=$!
-sleep 1
+sleep "$TELEMETRY_LAUNCH_DELAY"
 on -p 10r "$P4_APP_DIR/telemetry_genai_client" \
     "--mode=$MODE" "--duration=$RUN_SECONDS" "--seed=$SEED" \
     "--scenario=$SCENARIO" "--host=$HOST_IP" "--port=$HOST_PORT" \
@@ -115,7 +129,9 @@ on -p 10r "$P4_APP_DIR/telemetry_genai_client" \
     > "$RUN_DIR/telemetry.stdout.log" 2>&1 &
 telemetry_launcher_pid=$!
 telemetry_pid=
-for attempt in 1 2 3 4 5 6 7 8 9 10; do
+attempt=0
+while [ "$attempt" -lt "$TELEMETRY_START_TIMEOUT" ]; do
+    attempt=$((attempt + 1))
     telemetry_pid=$(sed -n 's/^TELEMETRY_START pid=\([0-9][0-9]*\).*/\1/p' \
                     "$RUN_DIR/telemetry.stdout.log" | sed -n '1p')
     [ -n "$telemetry_pid" ] && break
