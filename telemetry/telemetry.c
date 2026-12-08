@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/dispatch.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -295,14 +296,6 @@ int p4_send_telemetry_query(p4_runtime_t *runtime,
     return error;
 }
 
-static uint8_t risk_from_level(int32_t level_mm)
-{
-    if (level_mm >= LVL_CRITICAL_MM) return 3u;
-    if (level_mm >= LVL_WARNING_MM) return 2u;
-    if (level_mm >= LVL_ADVISORY_MM) return 1u;
-    return 0u;
-}
-
 static void queue_snapshot(p4_runtime_t *runtime,
                            const flood_telemetry_reply_t *snapshot,
                            int32_t mean_mm, int32_t max_mm,
@@ -324,6 +317,16 @@ static void queue_snapshot(p4_runtime_t *runtime,
         row.risk = UINT8_MAX;
     }
     row.ts_ns = snapshot->snapshot_ts_ns;
+    if (snapshot->has_sensor) {
+        row.sample_ts_ns = snapshot->latest_sensor.sample_ts_ns;
+        row.sensor_state = row.sample_ts_ns != 0u &&
+                           row.ts_ns >= row.sample_ts_ns &&
+                           row.ts_ns - row.sample_ts_ns <= STALE_NS
+                         ? P4_SENSOR_CURRENT : P4_SENSOR_STALE;
+    } else {
+        row.sample_ts_ns = 0u;
+        row.sensor_state = P4_SENSOR_NO_DATA;
+    }
     row.mean_level_mm = mean_mm;
     row.max_level_mm_1m = max_mm;
     row.rise_rate_mm_s = rise_rate_mm_s;
@@ -495,9 +498,6 @@ void *p4_aggregator_main(void *argument)
     }
 
     (void)rt_timer_delete(timer);
-    pthread_mutex_lock(&runtime->ipc_mutex);
-    disconnect_locked(runtime);
-    pthread_mutex_unlock(&runtime->ipc_mutex);
     if (runtime->timer_pulse_coid >= 0) (void)ConnectDetach(runtime->timer_pulse_coid);
     if (runtime->timer_channel >= 0) (void)ChannelDestroy(runtime->timer_channel);
     runtime->timer_pulse_coid = runtime->timer_channel = -1;
@@ -535,6 +535,8 @@ void *p4_event_main(void *argument)
         (void)rt_now_ns(&now);
         p4_dashboard_row_t row = {0};
         row.ts_ns = now;
+        row.sample_ts_ns = 0u;
+        row.sensor_state = P4_SENSOR_UNKNOWN;
         row.has_sensor = 1;
         row.level_mm = pulse.value.sival_int;
         /* The pulse carries a level, not a risk enum. Keep the event prompt
@@ -698,6 +700,12 @@ stop_workers:
     if (app.aggregator_started) (void)pthread_join(app.aggregator_thread, NULL);
     if (app.event_started) (void)pthread_join(app.event_thread, NULL);
     if (app.bridge_started) (void)pthread_join(app.bridge_thread, NULL);
+    /* The event thread may query the broker while handling a pulse. Keep the
+     * subscription alive until every IPC-using worker has exited, then
+     * unregister and close it once from the owner thread. */
+    pthread_mutex_lock(&app.ipc_mutex);
+    disconnect_locked(&app);
+    pthread_mutex_unlock(&app.ipc_mutex);
     if (atomic_load(&app.worker_error) && !result) result = atomic_load(&app.worker_error);
     (void)tlog_emit("main", "QUEUE_FINAL", 0,
                     (int64_t)app.queue_high_water,

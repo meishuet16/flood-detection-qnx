@@ -15,11 +15,20 @@
 #define P4_MAX_LOG_DIR 256u
 #define P4_IPC_TIMEOUT_NS 100000000ULL
 
+enum {
+    P4_SENSOR_NO_DATA = 0,
+    P4_SENSOR_CURRENT = 1,
+    P4_SENSOR_STALE = 2,
+    P4_SENSOR_UNKNOWN = 3
+};
+
 typedef struct {
     uint32_t seq;
     uint32_t source_seq;
     uint64_t ts_ns;
+    uint64_t sample_ts_ns;
     uint8_t risk;
+    uint8_t sensor_state;
     int32_t level_mm;
     int32_t mean_level_mm;
     int32_t max_level_mm_1m;
