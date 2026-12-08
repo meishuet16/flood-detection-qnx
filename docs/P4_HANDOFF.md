@@ -2,7 +2,7 @@
 
 This handoff covers only P4-owned files. It uses the existing P3 message/event contracts and does not change shared headers, P1/P2/P3 code, or the top-level Makefile.
 
-The P3 telemetry and subscription structures are implemented in `common/flood_msg.h`, but the integration contract document still marks P4 production-client adoption as pending. P4 currently targets that interface; the team should record explicit P4 confirmation before treating the P3/P4 integration contract as fully closed.
+P3 has confirmed that P4 may use the approved 176-byte telemetry reply and 64-byte subscription request. P4 uses the agreed CRC, token, increasing-sequence, and registered-event contracts. The four shared demo tokens are supplied privately and must remain outside the repository.
 
 ## P4 files
 
@@ -10,7 +10,7 @@ The P3 telemetry and subscription structures are implemented in `common/flood_ms
 - `telemetry/bridge.c`: capacity-64 drop-oldest queue and nonblocking UDP JSON sender.
 - `telemetry/harness.c`: CPU hog, malformed-message, burst, and script-coordinated fault scenarios.
 - `host/dashboard.py`: dependency-free live UDP display. It shows water-level history, risk, accepted/rejected counts, reject-code counts, and queue metrics. Its 30-second summary is a local display template and does not take part in alarm decisions.
-- `host/analyze.py`: reads CP-A latency directly from actuator `OUTPUT.value2` (nanoseconds; `OUTPUT.seq` is the trial id), joins ordinary samples to outputs by sequence, excludes degraded outputs/data-age events from normal latency, and reports sampler `HB_MISS` to the next actuator `OUTPUT` reaction separately. It writes CP-A/CP-B box plots when matplotlib is installed.
+- `host/analyze.py`: reads CP-A latency directly from actuator `OUTPUT.value2` (nanoseconds; `OUTPUT.seq` is the trial id), joins ordinary samples to outputs by sequence, excludes degraded outputs/data-age events from normal latency, and reports sampler `HB_MISS` to the next actuator `OUTPUT` reaction separately. With pandas/Matplotlib installed it writes PNG box plots; otherwise it uses Python's CSV module and writes SVG box plots.
 - `scripts/`: experiment defaults and QNX run/fault orchestration.
 - `telemetry/tests/fake_snapshot_broker.c` and `run_fake_snapshot_smoke.sh`: standalone QNX fake-snapshot L1 check; starts P4 before the broker, serves snapshots and one registered anomaly pulse, and checks that P4 queries a snapshot after that pulse.
 
@@ -41,7 +41,7 @@ For watchdog reaction, P4 pairs each sampler `HB_MISS` with the first following 
 
 ## Build and launch
 
-For P4 L1 before P2 is integrated, first start the Windows dashboard, then run this on the QNX VM after setting the group's approved nonzero demo tokens in the environment:
+For an isolated P4 L1 smoke check, first start the Windows dashboard, then run this on the QNX VM after setting the group's approved nonzero demo tokens in the environment:
 
 ```sh
 sh telemetry/tests/run_fake_snapshot_smoke.sh 60
@@ -55,14 +55,16 @@ Run the dashboard on Windows:
 python host/dashboard.py --bind=0.0.0.0 --port=5005
 ```
 
-Build the complete QNX application from a QNX SDP 8.0 command shell after the group has integrated P2's production sources and supplied its agreed demonstration tokens outside version control. Set the four token values in the build environment first; do not copy sample or placeholder token values into the source:
+Build the complete QNX application from a QNX SDP 8.0 command shell after selecting the current `main` branch and setting the four privately supplied demo token values in the build environment. P2 was merged in PR #3 and P4 in PR #4; the current `main` contains both production source sets. Do not copy sample or placeholder token values into the source:
 
 ```powershell
 call C:\Users\User\qnx800\qnxsdp-env.bat
 make all
 ```
 
-The repository's `all` target already includes the three P4 C files and links `-lsocket`. The current `main` source set still lacks P2 production files, so the full application cannot be built from that branch alone. The P4 client requires nonzero telemetry and harness build tokens; no values are stored in this repository.
+The repository's `all` target includes the P1/P2/P3/P4 sources and links `-lsocket`. The P4 client requires nonzero telemetry and harness build tokens; no values are stored in this repository.
+
+The complete QNX x86_64 `make all` build has passed on the Windows host with QNX SDP 8.0 and warnings treated as errors. The local `floodqnx` VM is running QNX 8.0 x86_64 with one CPU and 1 GB RAM, and SSH access is verified. P4's fake-broker subscription/anomaly smoke, a short full-system run, and one short precheck of each required fault scenario completed with local test-only tokens. The `bad_msg` precheck observed all eight specified reject codes, broker restart recovered, and `stall_sampler` measured a 0.814 ms watchdog-to-output reaction. These are pre-integration checks, not the required full-length group measurements. The 60-second × 3 CP-A/CP-B runs and final L4 results remain pending the group's privately supplied tokens.
 
 After deploying the three QNX executables to the target, run the experiment scripts from the QNX project directory. Start the Windows dashboard first. CP-A runs default to 3 repetitions of `cpa_controlled`; CP-B can be selected with `flood_rise`:
 
@@ -93,7 +95,7 @@ python -m pip install -r host/requirements.txt
 python host/analyze.py logs --output analysis
 ```
 
-The analyzer reports measured sample counts, matched outputs, min/mean/P95/P99/max normal latency, deadline misses, races, rejection codes, queue high-water/drop values, and trace paths. It reports watchdog reaction separately from sampler `HB_MISS` to the next actuator `OUTPUT`; `DEGRADED_OUT` remains data-age information and is not folded into latency. It does not infer missing measurements or claim that observed maxima prove WCET.
+The analyzer reports measured sample counts, matched outputs, min/mean/P95/P99/max normal latency, deadline misses, races, rejection codes, queue high-water/drop values, and trace paths. It reports watchdog reaction separately from sampler `HB_MISS` to the next actuator `OUTPUT`; `DEGRADED_OUT` remains data-age information and is not folded into latency. It does not infer missing measurements or claim that observed maxima prove WCET. If Matplotlib is unavailable, it still writes the summaries and SVG box plots using only Python's standard library.
 
 ## Interface and behavior notes
 
@@ -102,6 +104,7 @@ The analyzer reports measured sample counts, matched outputs, min/mean/P95/P99/m
 - The anomaly event is registered with `MsgRegisterEvent` before `MSG_SUBSCRIBE`. The receiver thread queues anomaly JSON ahead of periodic rows. It unregisters the event before closing the broker connection.
 - After receiving `PULSE_ANOMALY`, the receiver immediately queues the pulse level as a high-priority anomaly JSON, then sends `MSG_TELEMETRY_REQ` on the same serialized telemetry sequence. The full returned risk/sensor identity and broker counters refresh the next periodic row. If that bounded query fails, the pulse is still forwarded and the failure is logged.
 - The UDP bridge is nonblocking. Send failures increment a counter and are not retried. UDP alone cannot reliably detect that a dashboard process has closed; `host_down` therefore checks nonblocking behavior and local-alarm independence rather than requiring a `sendto` error.
+- Dashboard JSON keeps `ts_ns` as the broker snapshot time for compatibility and adds `sample_ts_ns` for the sensor acquisition time plus `sensor_state` (`NO_DATA`, `CURRENT`, `STALE`, or `UNKNOWN`). The dashboard reports missing UDP data and a stale link after its configurable silence timeout.
 - The bounded queue drops its oldest row at capacity and reports both drop count and high-water mark.
 - The P4 fault harness uses the telemetry identity for malformed telemetry requests so the broker can return the expected validation codes. Its ACTUATE probe uses the configured harness identity and is expected to fail with `E_POLICY`.
 - Experimental files are evidence, not source. Do not replace missing logs or traces with expected values.

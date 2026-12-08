@@ -17,6 +17,7 @@ VM_CPUS=${VM_CPUS:-unknown}
 VM_RAM_MB=${VM_RAM_MB:-unknown}
 VM_NETWORK=${VM_NETWORK:-unknown}
 QNX_VERSION=${QNX_VERSION:-unknown}
+TOKEN_SOURCE=${TOKEN_SOURCE:-unspecified}
 GIT_COMMIT=${GIT_COMMIT:-$(git -C "$P4_PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}
 if [ -z "${SOURCE_STATE+x}" ]; then
     if command -v git >/dev/null 2>&1 &&
@@ -31,4 +32,4 @@ if [ -z "${SOURCE_STATE+x}" ]; then
     fi
 fi
 
-export HOST_IP HOST_PORT SEED DURATION WARMUP REPLICATES
+export HOST_IP HOST_PORT SEED DURATION WARMUP REPLICATES TOKEN_SOURCE
