@@ -31,4 +31,9 @@ void broker_lock_timing_reset(void);
 /* Wall span before lock acquisition through immediately after unlock. Includes
  * wait + held critical section; no clock query occurs while the mutex is held. */
 uint64_t broker_lock_timing_ns(void);
+/* False means a clock read failed and the measurement must not be treated as valid. */
+int broker_lock_timing_available(void);
+#ifdef P3_STATE_TEST_HOOKS
+void broker_state_test_fail_clock_after(unsigned successful_reads);
+#endif
 #endif

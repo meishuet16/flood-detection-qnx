@@ -36,6 +36,22 @@ int main(void) {
  assert(broker_state_apply(&state,&msg.h,&rec,result_after_replay,&denied)==E_POLICY);
  assert(broker_state_read(&state,&v)==0 && v.high_seq[0]==10 && v.latest.seq==10 && v.accepted==1);
  assert(v.duplicates==1 && v.out_of_order==1 && v.reject_code[4]==2 && v.reject_code[7]==1);
+#ifdef P3_STATE_TEST_HOOKS
+ /* A failed measurement clock must not abort or interrupt a state transaction. */
+ broker_state_view_t before_failure=v;
+ broker_lock_timing_reset();broker_state_test_fail_clock_after(0);
+ rec.seq=11;rec.sample_ts_ns=11;msg.h.seq=11;
+ assert(broker_state_apply(&state,&msg.h,&rec,NULL,NULL)==0);
+ assert(!broker_lock_timing_available());
+ assert(broker_state_read(&state,&v)==0 && v.high_seq[0]==11 && v.latest.seq==11);
+ assert(!memcmp(&before_failure.latest,&(sensor_rec_t){.seq=10,.sample_ts_ns=1,.level_mm=10},sizeof(sensor_rec_t)));
+ broker_lock_timing_reset();broker_state_test_fail_clock_after(1);
+ rec.seq=12;rec.sample_ts_ns=12;msg.h.seq=12;
+ assert(broker_state_apply(&state,&msg.h,&rec,NULL,NULL)==0);
+ assert(!broker_lock_timing_available());
+ assert(broker_state_read(&state,&v)==0 && v.high_seq[0]==12 && v.latest.seq==12);
+ broker_lock_timing_reset();
+#endif
  /* Connection teardown does not invoke any ledger reset. Only process-lifetime
   * initialization resets state; no persistence is silently invented. */
  assert(broker_state_destroy(&state)==0 && broker_state_init(&state)==0);
@@ -44,5 +60,5 @@ int main(void) {
  assert(broker_state_read(&state,&v)==0 && v.high_seq[0]==200 && v.latest.seq==200);
  assert(v.accepted+v.rejected==200);
  assert(broker_state_destroy(&state)==0);
- puts("PASS source tokens, P1 adapter, atomic high-water/latest record, duplicate/old sequence, rejected nonreplacement and concurrent coherence");return 0;
+ puts("PASS source tokens, atomic state, clock-failure tolerance, replay handling and concurrent snapshots");return 0;
 }
