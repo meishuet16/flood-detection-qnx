@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import html
 import json
 import math
 import statistics
@@ -12,7 +14,14 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+
+CSV_READ_ERRORS = (OSError, csv.Error)
+if pd is not None:
+    CSV_READ_ERRORS += (pd.errors.ParserError, pd.errors.EmptyDataError)
 
 
 REJECT_CODES = {
@@ -50,9 +59,14 @@ def read_events(run_dir: Path) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     for path in sorted(run_dir.rglob("*.csv")):
         try:
-            frame = pd.read_csv(path, encoding="utf-8-sig", dtype=str,
-                                keep_default_na=False, on_bad_lines="warn")
-            for row in frame.to_dict(orient="records"):
+            if pd is None:
+                with path.open(encoding="utf-8-sig", newline="") as stream:
+                    rows = list(csv.DictReader(stream))
+            else:
+                frame = pd.read_csv(path, encoding="utf-8-sig", dtype=str,
+                                    keep_default_na=False, on_bad_lines="warn")
+                rows = frame.to_dict(orient="records")
+            for row in rows:
                 try:
                     row["ts_ns"] = int(row.get("ts_ns", "0"))
                     row["seq"] = int(row.get("seq", "0"))
@@ -62,7 +76,7 @@ def read_events(run_dir: Path) -> list[dict[str, Any]]:
                     continue
                 row["_file"] = path.name
                 events.append(row)
-        except (OSError, pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
+        except CSV_READ_ERRORS as exc:
             print(f"warning: cannot read {path}: {exc}", file=sys.stderr)
     return events
 
@@ -77,8 +91,29 @@ def summarize_run(run_dir: Path, warmup_override: float | None) -> dict[str, Any
     events = read_events(run_dir)
     start = run_start_ns(events)
     warmup = warmup_override if warmup_override is not None else float(info.get("warmup_s", "0") or 0)
+    duration_text = info.get("measured_duration_s", "").strip()
+    measured_duration = None
+    if duration_text:
+        try:
+            parsed_duration = float(duration_text)
+            if math.isfinite(parsed_duration) and parsed_duration >= 0:
+                measured_duration = parsed_duration
+            else:
+                print(f"warning: invalid measured_duration_s in {run_dir / 'run_info.txt'}; no end cutoff applied",
+                      file=sys.stderr)
+        except ValueError:
+            print(f"warning: invalid measured_duration_s in {run_dir / 'run_info.txt'}; no end cutoff applied",
+                  file=sys.stderr)
     cutoff = start + int(warmup * 1_000_000_000) if start is not None else None
-    measured = [event for event in events if cutoff is None or event["ts_ns"] >= cutoff]
+    end_cutoff = (
+        start + int((warmup + measured_duration) * 1_000_000_000)
+        if start is not None and measured_duration is not None else None
+    )
+    measured = [
+        event for event in events
+        if (cutoff is None or event["ts_ns"] >= cutoff) and
+        (end_cutoff is None or event["ts_ns"] < end_cutoff)
+    ]
 
     samples: dict[int, int] = {}
     cpa_triggers: dict[int, int] = {}
@@ -179,6 +214,7 @@ def summarize_run(run_dir: Path, warmup_override: float | None) -> dict[str, Any
         "mode": info.get("mode", "unknown"),
         "scenario": info.get("scenario", "unknown"),
         "warmup_s": warmup,
+        "measured_duration_s": measured_duration,
         "sample_count": len(cpa_triggers) if is_cpa else len(samples),
         "cpa_trigger_count": len(cpa_triggers),
         "cpa_skipped_trials": cpa_skipped_trials,
@@ -227,7 +263,8 @@ def write_summary(output_dir: Path, summaries: list[dict[str, Any]]) -> None:
     (output_dir / "analysis_summary.json").write_text(
         json.dumps(json_rows, indent=2), encoding="utf-8")
     columns = [
-        "run_id", "mode", "scenario", "sample_count", "cpa_skipped_trials",
+        "run_id", "mode", "scenario", "warmup_s", "measured_duration_s",
+        "sample_count", "cpa_skipped_trials",
         "matched_outputs",
         "unmatched_outputs", "latency_min_ms", "latency_mean_ms",
         "latency_p95_ms", "latency_p99_ms", "latency_max_ms",
@@ -245,13 +282,101 @@ def write_summary(output_dir: Path, summaries: list[dict[str, Any]]) -> None:
         writer.writerows({key: item.get(key) for key in columns} for item in summaries)
 
 
+def write_svg_boxplot(output_path: Path, title: str, labels: list[str],
+                      by_mode: dict[str, list[float]]) -> None:
+    width, height = 900, 560
+    left, right, top, bottom = 90, 30, 72, 82
+    plot_width = width - left - right
+    plot_height = height - top - bottom
+    all_values = [value for label in labels for value in by_mode[label]]
+    y_max = max(20.0, max(all_values)) * 1.12
+
+    def y_for(value: float) -> float:
+        return top + plot_height * (1.0 - value / y_max)
+
+    colors = {"baseline": "#4c78a8", "pi_only": "#f58518",
+              "resolution": "#54a24b"}
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        '<rect width="100%" height="100%" fill="white"/>',
+        f'<text x="{width / 2}" y="34" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" font-weight="bold">{html.escape(title)}</text>',
+        f'<text x="22" y="{top + plot_height / 2}" transform="rotate(-90 22 {top + plot_height / 2})" text-anchor="middle" font-family="Arial,sans-serif" font-size="14">Latency (ms)</text>',
+    ]
+    for tick in range(6):
+        value = y_max * tick / 5
+        y = y_for(value)
+        parts.append(f'<line x1="{left}" y1="{y:.2f}" x2="{left + plot_width}" y2="{y:.2f}" stroke="#d8dee8"/>')
+        parts.append(f'<text x="{left - 12}" y="{y + 5:.2f}" text-anchor="end" font-family="Arial,sans-serif" font-size="12">{value:.1f}</text>')
+    parts.append(f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top + plot_height}" stroke="#333"/>')
+    parts.append(f'<line x1="{left}" y1="{top + plot_height}" x2="{left + plot_width}" y2="{top + plot_height}" stroke="#333"/>')
+    deadline_y = y_for(20.0)
+    parts.append(f'<line x1="{left}" y1="{deadline_y:.2f}" x2="{left + plot_width}" y2="{deadline_y:.2f}" stroke="#c33" stroke-dasharray="7 5"/>')
+    parts.append(f'<text x="{left + plot_width - 4}" y="{deadline_y - 6:.2f}" text-anchor="end" font-family="Arial,sans-serif" font-size="12" fill="#a22">20 ms deadline</text>')
+
+    step = plot_width / len(labels)
+    for index, label in enumerate(labels):
+        sample = sorted(by_mode[label])
+        q1 = percentile(sample, 25) or 0.0
+        median = percentile(sample, 50) or 0.0
+        q3 = percentile(sample, 75) or 0.0
+        mean = statistics.fmean(sample)
+        iqr = q3 - q1
+        lower_fence, upper_fence = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+        non_outliers = [value for value in sample
+                        if lower_fence <= value <= upper_fence]
+        low_whisker = min(non_outliers) if non_outliers else sample[0]
+        high_whisker = max(non_outliers) if non_outliers else sample[-1]
+        center = left + step * (index + 0.5)
+        box_width = min(74.0, step * 0.42)
+        y_q1, y_q3 = y_for(q1), y_for(q3)
+        color = colors.get(label, "#777")
+        parts.append(f'<line x1="{center:.2f}" y1="{y_for(high_whisker):.2f}" x2="{center:.2f}" y2="{y_for(low_whisker):.2f}" stroke="#333"/>')
+        for cap_value in (low_whisker, high_whisker):
+            cap_y = y_for(cap_value)
+            parts.append(f'<line x1="{center - box_width / 3:.2f}" y1="{cap_y:.2f}" x2="{center + box_width / 3:.2f}" y2="{cap_y:.2f}" stroke="#333"/>')
+        parts.append(f'<rect x="{center - box_width / 2:.2f}" y="{y_q3:.2f}" width="{box_width:.2f}" height="{max(1.0, y_q1 - y_q3):.2f}" fill="{color}" fill-opacity="0.45" stroke="{color}" stroke-width="2"/>')
+        parts.append(f'<line x1="{center - box_width / 2:.2f}" y1="{y_for(median):.2f}" x2="{center + box_width / 2:.2f}" y2="{y_for(median):.2f}" stroke="#111" stroke-width="2"/>')
+        mean_y = y_for(mean)
+        parts.append(f'<path d="M {center:.2f} {mean_y - 6:.2f} L {center + 6:.2f} {mean_y:.2f} L {center:.2f} {mean_y + 6:.2f} L {center - 6:.2f} {mean_y:.2f} Z" fill="#111"/>')
+        for value in sample:
+            if value < lower_fence or value > upper_fence:
+                parts.append(f'<circle cx="{center:.2f}" cy="{y_for(value):.2f}" r="3" fill="white" stroke="{color}" stroke-width="1.5"/>')
+        parts.append(f'<text x="{center:.2f}" y="{top + plot_height + 24}" text-anchor="middle" font-family="Arial,sans-serif" font-size="13">{html.escape(label)}</text>')
+    parts.append(f'<text x="{left}" y="{height - 14}" font-family="Arial,sans-serif" font-size="11" fill="#555">Box: IQR; center line: median; diamond: mean; whiskers: 1.5×IQR</text>')
+    parts.append('</svg>')
+    output_path.write_text("\n".join(parts), encoding="utf-8")
+
+
 def create_plots(output_dir: Path, summaries: list[dict[str, Any]]) -> bool:
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
-        return False
+        matplotlib = None
+        plt = None
+
+    if plt is None:
+        groups = (
+            ("CP-A", {"baseline", "pi_only", "resolution"}, "cpa_controlled", "trigger-to-output"),
+            ("CP-B", {"baseline", "resolution"}, "flood_rise", "sample-to-output"),
+        )
+        wrote_plot = False
+        for name, modes, scenario, latency_name in groups:
+            selected = [item for item in summaries if item["mode"] in modes and
+                        item["scenario"] == scenario and item["latencies_ms"]]
+            if not selected:
+                continue
+            by_mode: dict[str, list[float]] = {mode: [] for mode in modes}
+            for item in selected:
+                by_mode[item["mode"]].extend(item["latencies_ms"])
+            labels = [mode for mode in ("baseline", "pi_only", "resolution")
+                      if mode in by_mode and by_mode[mode]]
+            write_svg_boxplot(output_dir / f"{name.lower()}_latency_boxplot.svg",
+                              f"{name} observed {latency_name} latency",
+                              labels, by_mode)
+            wrote_plot = True
+        return wrote_plot
 
     groups = (
         ("CP-A", {"baseline", "pi_only", "resolution"}, "cpa_controlled"),
@@ -308,6 +433,10 @@ def discover_runs(paths: list[Path]) -> list[Path]:
 
 def main() -> int:
     args = parse_args()
+    if args.warmup is not None and (
+            not math.isfinite(args.warmup) or args.warmup < 0):
+        print("--warmup must be a non-negative finite number", file=sys.stderr)
+        return 2
     try:
         run_dirs = discover_runs(args.runs)
     except OSError as exc:
