@@ -6,11 +6,42 @@
 static void checked(int e) {if(e) abort();}
 static _Thread_local uint64_t lock_scope_ns;
 static _Thread_local uint64_t lock_started_ns;
-static uint64_t monotonic(void) {struct timespec t;checked(clock_gettime(CLOCK_MONOTONIC,&t));return (uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec;}
-static void state_lock(broker_state_t *state) {lock_started_ns=monotonic();checked(pthread_mutex_lock(&state->mutex));}
-static void state_unlock(broker_state_t *state) {checked(pthread_mutex_unlock(&state->mutex));lock_scope_ns+=monotonic()-lock_started_ns;}
-void broker_lock_timing_reset(void) {lock_scope_ns=0;}
+static _Thread_local int lock_clock_started;
+static _Thread_local int lock_clock_failed;
+#ifdef P3_STATE_TEST_HOOKS
+static _Thread_local int test_clock_failure_after=-1;
+void broker_state_test_fail_clock_after(unsigned successful_reads) {
+ test_clock_failure_after=(int)successful_reads;
+}
+#endif
+static int monotonic(uint64_t *ns) {
+ if(!ns) return EINVAL;
+#ifdef P3_STATE_TEST_HOOKS
+ if(test_clock_failure_after==0) {test_clock_failure_after=-1;return EIO;}
+ if(test_clock_failure_after>0) --test_clock_failure_after;
+#endif
+ struct timespec t;
+ if(clock_gettime(CLOCK_MONOTONIC,&t)==-1) return errno;
+ *ns=(uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec;
+ return 0;
+}
+static void state_lock(broker_state_t *state) {
+ lock_clock_started=monotonic(&lock_started_ns)==0;
+ if(!lock_clock_started) lock_clock_failed=1;
+ checked(pthread_mutex_lock(&state->mutex));
+}
+static void state_unlock(broker_state_t *state) {
+ checked(pthread_mutex_unlock(&state->mutex));
+ uint64_t ended_ns=0;
+ int clock_error=monotonic(&ended_ns);
+ if(lock_clock_started && !clock_error && ended_ns>=lock_started_ns)
+  lock_scope_ns+=ended_ns-lock_started_ns;
+ else lock_clock_failed=1;
+ lock_clock_started=0;
+}
+void broker_lock_timing_reset(void) {lock_scope_ns=0;lock_clock_started=0;lock_clock_failed=0;}
 uint64_t broker_lock_timing_ns(void) {return lock_scope_ns;}
+int broker_lock_timing_available(void) {return !lock_clock_failed;}
 int broker_source_index(uint16_t source) {
  switch(source) {case SRC_SENSOR:return 0;case SRC_ACTUATOR:return 1;
  case SRC_TELEMETRY:return 2;case SRC_HARNESS:return 3;default:return -1;}

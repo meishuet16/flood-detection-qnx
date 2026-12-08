@@ -1,14 +1,14 @@
 # P3 QNX Setup and Run Guide
 
-## Final pre-merge audit — 2026-12-08
+## Final P3 closure — 2026-12-08
 
-P3 branch is pushed; see PR #5 for its current head. Full functional QNX tests used 3980fa97c5ae364c16b54bb9ce8a6ab01046d210. The only later source diff removes an extra blank line from the P3 reply-failure test runner; that targeted QNX test passed on source head 4d498aa. P3 PR #5 is open against main and is not merged. origin/main is 61bdc8148def24e998d05b8c43247bee226daf2d, an ancestor of p3-broker. P2 PR #3 and P4 PR #4 are already merged.
+The latest main snapshot is `2ebfef125bd6b9bf0c81c6cb64f7d47ce3baf966`; PRs #3, #4 and #5 are merged. Final P3 source fix is commit `4a383ead9f27b1b868f45c42f4fe3d2596fc517a` on `p3-broker`.
 
-QNX SDP 8.0 x86_64: make test, test-security, test-telemetry, test-events, test-recovery, acceptance, test-integration and test-reply-failure passed. The long run handled 600 requests over 60.000332694 seconds (540 sensor, 60 telemetry), with zero failures, timeouts or response deadline violations. Actual timing is measured evidence, not a mathematical WCET proof.
+QNX 8.0 x86_64 `make acceptance` passed on that source: the new lock-timing clock-failure tests passed, all existing QNX test suites passed, and the 60-second run returned 600/600 replies with zero failures, timeouts, budget violations or log drops. Timing results are observations, not mathematical WCET guarantees. `make test-integration` also passed on this commit across the available P1/P2/P3 scenarios.
 
-The current make all gate fails under -Werror in P4-owned telemetry/telemetry.c: AF_INET is undeclared and risk_from_level is unused. A private-copy QNX compile probe passed after adding sys/socket.h and removing the unused helper; P4 source was not modified. P4 also needs to carry sample timestamp or QNX-computed age/freshness through UDP to the dashboard. Full production L3/L4 remain unpassed; P3-05 remains partial because ALERT/HEARTBEAT are temporary ENOTSUP pending payload semantics.
+A fresh full `make all` attempt exits 2 in merged P4-owned `telemetry/telemetry.c`: `AF_INET` is undeclared and `risk_from_level` is unused under `-Werror`. The same source review found that P4 reads P3 snapshots and has an event path, but the dashboard packet carries the snapshot time rather than the sensor sample time, has no freshness state, and does not report UDP silence. `RUN_START` now exists and the analyzer applies warmup from it; the analyzer still does not cap events at `measured_duration_s`. Full production P4 interoperability and Mode C/L3/L4 remain unverified.
 
-Requester approval of P4's interface baseline is recorded; P4 owner adoption remains pending. The manual-ack integration run logged 50 sampler records, but seq 50 had no FUSE/uplink event before shutdown; seq 1–49 received MSG_OK and the broker had zero rejects/timeouts. P1 shutdown drain is the remaining follow-up if 50/50 delivery is required.
+The manual-ack integration case still records 50 samples but sends 49; the broker accepts all 49 without error. The current test only requires the actuator wake, not delivery of all 50 samples. If all-sample delivery is an acceptance requirement, a P1 shutdown-drain change is still needed. P3-05 also remains partial: ALERT/HEARTBEAT return `ENOTSUP` until their payload meanings are agreed.
 
 Last verified: 8 December 2026 on the current Windows laptop and its QNX 8.0 x86_64 VirtualBox target.
 
@@ -59,7 +59,7 @@ cmd.exe /d /c "call C:\Users\SCSM11\qnx800\qnxsdp-env.bat && make test-integrati
 - make test-integration runs the latest P1/P3 candidate with the P2 production source from b56aa9e (now also merged into main) and P4 source inventory in an isolated temporary workspace. It runs actual QNX sensor_node and broker scenarios including flash, flood-rise, watchdog, replay/restart and 11000 mm range rejection. It does not edit member production files.
 - Do not run two targets that start the named broker at the same time.
 
-Raw logs, CSVs, source revisions and QNX trace are stored locally under build/p3-verification. This directory is ignored by Git and is not included in commits. The integration runner currently retains the historical directory name phase8; source-revisions.json gives the exact source snapshots, including main 61bdc81, P3 c7c89a7 and P2 b56aa9e.
+Raw logs, CSVs, source revisions and QNX traces are stored under the ignored build/p3-verification directory and are not included in commits. `phase8` is a historical runner directory name. The latest member integration manifest records main `2ebfef1`, P3 candidate `4a383ea`, P2 `b56aa9e` and P4 `7ff2e63`.
 
 ## Build and copy the standalone P3 broker and monitor
 
@@ -95,7 +95,7 @@ Production make all requires four nonzero values supplied by the group: FLOOD_TO
 
 ## Full production build status
 
-Do not use make all as a P3-only build. It includes P4 production telemetry sources. The latest assembled QNX x86_64 make all failed in P4-owned telemetry/telemetry.c because AF_INET was undeclared and risk_from_level was unused under -Werror. P3 standalone and the available P1/P2/P3 partial system were tested separately. Full production Mode C, L3 and L4 remain pending.
+Do not use make all as a P3-only build. It includes merged P4 production telemetry sources. The latest QNX x86_64 `make all` attempt fails under `-Werror` in P4-owned `telemetry/telemetry.c` because `AF_INET` is undeclared and `risk_from_level` is unused. P3 broker and P1/P2/P3 scenarios are tested separately. P4 also needs to preserve the original sample timestamp and expose NO DATA, STALE DATA and current-data states to the dashboard. `host/analyze.py` now sees P4 `RUN_START` events and applies warmup, but does not filter to the configured measured end time. Full production Mode C, L3 and L4 remain unverified.
 
 ## Troubleshooting and safe shutdown
 

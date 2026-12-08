@@ -75,7 +75,7 @@ static void timing_end(void) {
  if(!error)error=rt_now_ns(&elapsed);
  timing_active=0;
  if(error || cpu<timing_cpu || elapsed<timing_elapsed){atomic_store(&worker_error,error ? error:EIO);return;}
- char note[160];int n=snprintf(note,sizeof(note),"lock_scope_ns=%llu priority=%d kind=%u src=%u",(unsigned long long)broker_lock_timing_ns(),timing_priority,timing_kind,timing_source);
+ char note[160];int n=snprintf(note,sizeof(note),"lock_scope_ns=%llu lock_scope_available=%d priority=%d kind=%u src=%u",(unsigned long long)broker_lock_timing_ns(),broker_lock_timing_available(),timing_priority,timing_kind,timing_source);
  if(n<0 || (size_t)n>=sizeof(note)){atomic_store(&worker_error,EIO);return;}
  audit("TIMING",timing_seq,(int64_t)(cpu-timing_cpu),(int64_t)(elapsed-timing_elapsed),note);
 }
