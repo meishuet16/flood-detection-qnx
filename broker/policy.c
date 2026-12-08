@@ -20,7 +20,11 @@ static int remaining(const flood_hdr_t *h,const sensor_rec_t *r,void *context) {
  status=broker_validate_ranges(h,r);if(status) return status;
  status=broker_policy_check(h->src_id,h->kind);if(status) return status;
  if(h->kind==MSG_TELEMETRY_REQ) return d->reply_capacity<sizeof(flood_telemetry_reply_t) ? EMSGSIZE:0;
- if(h->kind!=MSG_SENSOR && h->kind!=MSG_SUBSCRIBE && h->kind!=MSG_ALERT && h->kind!=MSG_HEARTBEAT) return ENOTSUP;
+ /* The ACL reserves ALERT and HEARTBEAT for SRC_SENSOR, but there is no
+  * agreed wire payload or application meaning yet. Do not acknowledge or
+  * advance replay state for messages that the application does not handle. */
+ if(h->kind==MSG_ALERT || h->kind==MSG_HEARTBEAT) return ENOTSUP;
+ if(h->kind!=MSG_SENSOR && h->kind!=MSG_SUBSCRIBE) return ENOTSUP;
  return d->accept ? d->accept(h,r,d->accept_context):h->kind==MSG_SUBSCRIBE ? ENOTSUP:0;
 }
 int broker_security_dispatch(broker_state_t *state,const broker_tokens_t *tokens,

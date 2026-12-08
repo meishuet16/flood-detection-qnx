@@ -1,73 +1,111 @@
-# QNX P3 setup and verification
+# P3 QNX Setup and Run Guide
 
-## Verified laptop and target
+## Final pre-merge audit — 2026-12-08
 
-Windows host has QNX SDP 8.0 at `C:\Users\User\qnx800`, Python 3 and Git. The existing Oracle VirtualBox VM is `noname`, running QNX 8.0 x86_64 with **1 vCPU and 1024 MiB RAM**, adapter1 Host-Only, adapter2 disabled. Rechecked using VBoxManage showvminfo; do not recreate or resize the working target. The host address is 192.168.56.1 and this guest is 192.168.56.101. qconn uses 8000; SSH uses the existing configured login. Other teammates should clone the same code but verify their own local guest address. Independent laptops display their own simulation when P4's dashboard becomes available.
+P3 branch is pushed; see PR #5 for its current head. Full functional QNX tests used 3980fa97c5ae364c16b54bb9ce8a6ab01046d210. The only later source diff removes an extra blank line from the P3 reply-failure test runner; that targeted QNX test passed on source head 4d498aa. P3 PR #5 is open against main and is not merged. origin/main is 61bdc8148def24e998d05b8c43247bee226daf2d, an ancestor of p3-broker. P2 PR #3 and P4 PR #4 are already merged.
 
-The guest uses procnto-smp-instr, so kernel tracing is available. Host and guest dates need not match; do not relabel raw logs. No new GUI screenshots are claimed. Actual terminal evidence and traces are in build/p3-verification; Momentics was not found, so a System Profiler screenshot remains unavailable on this laptop.
+QNX SDP 8.0 x86_64: make test, test-security, test-telemetry, test-events, test-recovery, acceptance, test-integration and test-reply-failure passed. The long run handled 600 requests over 60.000332694 seconds (540 sensor, 60 telemetry), with zero failures, timeouts or response deadline violations. Actual timing is measured evidence, not a mathematical WCET proof.
 
-## Build on Windows
+The current make all gate fails under -Werror in P4-owned telemetry/telemetry.c: AF_INET is undeclared and risk_from_level is unused. A private-copy QNX compile probe passed after adding sys/socket.h and removing the unused helper; P4 source was not modified. P4 also needs to carry sample timestamp or QNX-computed age/freshness through UDP to the dashboard. Full production L3/L4 remain unpassed; P3-05 remains partial because ALERT/HEARTBEAT are temporary ENOTSUP pending payload semantics.
 
-Open **cmd** in this repository, then run:
+Requester approval of P4's interface baseline is recorded; P4 owner adoption remains pending. The manual-ack integration run logged 50 sampler records, but seq 50 had no FUSE/uplink event before shutdown; seq 1–49 received MSG_OK and the broker had zero rejects/timeouts. P1 shutdown drain is the remaining follow-up if 50/50 delivery is required.
 
-```bat
-call C:\Users\User\qnx800\qnxsdp-env.bat
-qcc -V
-make broker-basic broker-client p3-test-client
-make test
-make acceptance
-make test-integration
-```
+Last verified: 8 December 2026 on the current Windows laptop and its QNX 8.0 x86_64 VirtualBox target.
 
-Before any QNX-running target, set the existing VM's SSH alias and config in the host shell:
+## Verified environment
 
-```powershell
-$env:QNX_TEST_TARGET = 'ubic-qnx'
-$env:QNX_TEST_SSH_CONFIG = 'D:\Development\Projects\ubic-qnx\.local\ssh_config'
-```
+- Repository: C:\Users\SCSM11\Documents\UTM used\Y3S1\Y3S1 Ubiquitous Computing\Assignment\flood-detection-qnx
+- QNX SDP 8.0: C:\Users\SCSM11\qnx800
+- VirtualBox VM: floodqnx, running with 1 vCPU and 1024 MiB, Host-Only networking.
+- Host-Only host address: 192.168.56.1/24.
+- QNX guest: root@192.168.56.101.
+- SSH uses the existing pinned host key. QNX's SSH server needs the hmac-sha2-256 MAC setting; StrictHostKeyChecking remains enabled.
 
-That config retains the pinned host key and existing VM identity. Run the make commands separately; test includes the common/P3 functional suites, acceptance additionally executes the 60-second/600-request workload and trace parsing, and test-integration assembles candidate P1/P3 sources with exact production files from the latest fetched P2 branch in an isolated worktree. Integration runs normal, flash, manual-ack, CP-A controlled, baseline, flood-rise and stall-sampler regressions on QNX, then checks live P1 reconnect after broker restart, replay rejection, and the coordinated broker restart rule for a P1 sequence reset. It records why full production make all still needs P4 sources. Typical acceptance takes a few minutes; test-integration takes a few minutes because flood-rise runs for 52 seconds and restart scenarios exercise two broker generations. Common-tests only compiles its 11 independent tests. Tests fail nonzero for compilation, transfer, unexpected status, timeout or evidence mismatch. The current workflow cross-compiles on Windows and runs binaries on QNX; Python on the guest is not required. Do not run target ELF binaries as Windows programs.
+## Prepare PowerShell and QNX SDK
 
-The compiler flags are `qcc -Vgcc_ntox86_64 -std=c11 -D_QNX_SOURCE -Wall -Wextra -Werror`. Production telemetry links `-lsocket`. Build output is build/common-v1. Broker alone does not require P2/P4 sources. Set `QNX_TEST_TARGET` in the host shell to override root@192.168.56.101. These runners assume the group's own local SIL VM; they do not test external systems.
+In a new PowerShell window, set the repository and QNX target:
 
-`make all` deliberately lists the real required source paths. The main worktree still does not contain P2 or P4 production modules; test-integration overlays the latest unmodified P2 safety sources only in its ignored worktree and confirms that the remaining production-source blocker is P4 telemetry/bridge/harness. Production builds also require all four explicitly chosen FLOOD_TOKEN_* values. The Makefile maps FLOOD_TOKEN_SENSOR to P1_SENSOR_TOKEN_VALUE. Actual production token selection remains a group handoff. The published test constants are local demonstration fixtures, not secrets or defaults.
+~~~
+$repo = 'C:\Users\SCSM11\Documents\UTM used\Y3S1\Y3S1 Ubiquitous Computing\Assignment\flood-detection-qnx'
+Set-Location -LiteralPath $repo
+$env:QNX_TEST_TARGET = 'root@192.168.56.101'
+$env:QNX_TEST_SSH_CONFIG = Join-Path $env:TEMP 'p3-qnx-ssh-config'
+@('Host *','    MACs hmac-sha2-256','    StrictHostKeyChecking yes') |
+    Set-Content -LiteralPath $env:QNX_TEST_SSH_CONFIG -Encoding ascii
+~~~
 
-## SSH and deployment
+This temporary client configuration does not contain a token or private key. The host key is checked from the normal Windows OpenSSH known-hosts store.
 
-Use the existing SSH config to retain the VM's pinned host key and identity:
+Initialize the installed SDK and verify the compiler:
 
-```bat
-ssh -F D:\Development\Projects\ubic-qnx\.local\ssh_config ubic-qnx "uname -a"
-ssh -F D:\Development\Projects\ubic-qnx\.local\ssh_config ubic-qnx "mkdir -p /tmp/p3-manual"
-scp -F D:\Development\Projects\ubic-qnx\.local\ssh_config build/common-v1/ipc_security_broker build/common-v1/test_client build/common-v1/security_client ubic-qnx:/tmp/p3-manual/
-```
+~~~
+cmd.exe /d /c "call C:\Users\SCSM11\qnx800\qnxsdp-env.bat && qcc -V"
+~~~
 
-Deploy the suite-specific telemetry_test_client, event_test_client or recovery_test_client when using its test_client mode. All automatic runners deploy their own required binaries and collect raw logs. Never commit SSH keys, SDK files, target binaries, VM images or local configuration. A default-cipher SSH failure is not evidence that QNX IPC failed.
+The build runs on Windows using QNX qcc and produces x86_64 QNX binaries. The test runner transfers those binaries over SSH/SCP and executes them on the QNX guest. Do not run a QNX ELF binary directly on Windows.
 
-## Manual broker lifecycle on QNX
+## Run independent P3 acceptance
 
-In the guest shell, the following **local test-only fixture** matches the acceptance client:
+Run these commands separately in the PowerShell window after preparing the environment above:
 
-```sh
-export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432
-export FLOOD_TOKEN_TELEMETRY=0x735433 FLOOD_TOKEN_HARNESS=0x735439
-chmod 700 /tmp/p3-manual/*
-/tmp/p3-manual/ipc_security_broker --mode=resolution --duration=60 --seed=42 --scenario=normal --log=/tmp/p3-manual-log &
-broker_pid=$!
-ls -l /dev/name/local/flood_broker
-/tmp/p3-manual/test_client security
-kill -TERM "$broker_pid"
-wait "$broker_pid"
-```
+~~~
+cmd.exe /d /c "call C:\Users\SCSM11\qnx800\qnxsdp-env.bat && make test"
+cmd.exe /d /c "call C:\Users\SCSM11\qnx800\qnxsdp-env.bat && make acceptance"
+cmd.exe /d /c "call C:\Users\SCSM11\qnx800\qnxsdp-env.bat && make test-integration"
+~~~
 
-The broker defaults to resolution and a bounded 60-second run. It supports the shared mode/duration/seed/scenario/log CLI. Diagnostic delayed handshakes additionally require the explicitly opt-in `--test-handshake`; this is not the sensor data path. Do not terminate unrelated processes. Normal shutdown joins workers/delivery, calls name_detach, flushes logs and removes registration.
+- make test runs the QNX ABI/CRC and P3 security, telemetry, event, recovery, reply-failure and broker IPC suites.
+- make acceptance runs make test, then the 600-request/60-second timing and trace run and clock-read calibration.
+- make test-integration runs the latest P1/P3 candidate with the P2 production source from b56aa9e (now also merged into main) and P4 source inventory in an isolated temporary workspace. It runs actual QNX sensor_node and broker scenarios including flash, flood-rise, watchdog, replay/restart and 11000 mm range rejection. It does not edit member production files.
+- Do not run two targets that start the named broker at the same time.
 
-Each suite expects its documented initial sequence/state. Run automatic make targets for fresh bounded broker instances; do not chain all suites into one already-used broker and misinterpret intentional replay/empty-state expectations. `test_client` modes: security, concurrent, telemetry, subscription, subscriber-hold, timeout, reconnect, pending. Recovery requires a handshake-enabled broker; reconnect/pending need the host orchestration from make test-recovery. The host runner deliberately kills only its owned subscriber in disconnect tests.
+Raw logs, CSVs, source revisions and QNX trace are stored locally under build/p3-verification. This directory is ignored by Git and is not included in commits. The integration runner currently retains the historical directory name phase8; source-revisions.json gives the exact source snapshots, including main 61bdc81, P3 c7c89a7 and P2 b56aa9e.
 
-## Contracts, evidence and next integration
+## Build and copy the standalone P3 broker and monitor
 
-Use P3_TELEMETRY_INTERFACE.md and P3_EVENT_INTERFACE.md for the 176-byte snapshot and 64-byte registered subscription. Existing header 32/sensor 32/sensor message 64/ACK 8 are unchanged. All 8 rejection codes and their order are in P3_HANDOFF.md. CRC/token/replay/timestamp decisions and actual owner dependencies are in INTEGRATION_CONTRACTS.md.
+The following command was compiled successfully with QNX qcc and warning-as-error flags:
 
-Raw evidence is under build/p3-verification/phase1..phase8, with history/ archives for repeated runs. Phase6/initial-verified-run preserves the first 600-sample run, including .kev and traceprinter text; phase8 records current P1/P2/P3 source revisions, ownership blobs, QNX scenarios and corrected watchdog metrics. docs/evidence holds compact summaries and hashes. P3_TIMING_VERIFICATION.md gives min/mean/P95/P99/max and measurement boundaries. `make clean` removes only build/common-v1, not verification evidence.
+~~~
+cmd.exe /d /c "call C:\Users\SCSM11\qnx800\qnxsdp-env.bat && make -B broker-basic p3-monitor FLOOD_TOKEN_TELEMETRY=0x735433"
+~~~
 
-When approved production dependencies are available, run make all, deploy the real binaries, and start **ipc_security_broker → sensor_node → telemetry_genai_client**. Start P4's existing host dashboard when provided. Full L3 has not been verified while those dependencies are missing.
+The token in this command is a published local test fixture, not a production credential. To copy the binaries to the VM:
+
+~~~
+$cfg = $env:QNX_TEST_SSH_CONFIG
+$target = $env:QNX_TEST_TARGET
+ssh -F $cfg $target 'mkdir -p /tmp/p3-manual'
+scp -F $cfg build/common-v1/ipc_security_broker build/common-v1/p3_monitor 'root@192.168.56.101:/tmp/p3-manual/'
+~~~
+
+For the P3-only demonstration, run this bounded remote script. It starts the actual broker, checks its service registration, runs the monitor with no sensor producer, then sends SIGTERM and checks service removal:
+
+~~~
+$remote = 'chmod 700 /tmp/p3-manual/ipc_security_broker /tmp/p3-manual/p3_monitor; export FLOOD_TOKEN_SENSOR=0x735431 FLOOD_TOKEN_ACTUATOR=0x735432 FLOOD_TOKEN_TELEMETRY=0x735433 FLOOD_TOKEN_HARNESS=0x735439; /tmp/p3-manual/ipc_security_broker --mode=resolution --duration=15 --seed=42 --scenario=normal --log=/tmp/p3-manual/log > /tmp/p3-manual/broker.out 2>&1 & bp=$!; sleep 1; test -e /dev/name/local/flood_broker || exit 21; ls -l /dev/name/local/flood_broker; /tmp/p3-manual/p3_monitor --duration=3 --interval-ms=500; mr=$?; kill -TERM $bp; wait $bp; br=$?; test ! -e /dev/name/local/flood_broker || exit 22; echo STANDALONE_MONITOR_EXIT=$mr BROKER_EXIT=$br SERVICE_REMOVED=YES; tail -n 14 /tmp/p3-manual/broker.out; test $mr -eq 0 -a $br -eq 0'
+ssh -F $cfg $target $remote
+~~~
+
+Verified output included BROKER_STATUS=CONNECTED, six displayed status=NO DATA snapshots, an accepted-message counter reaching seven (including the subscription and telemetry requests), zero transport/rejection errors, both exit codes zero and SERVICE_REMOVED=YES. This is the P3 diagnostic monitor, not a P4 dashboard.
+
+To observe actual P1/P2 sensor values and the asynchronous 2603 mm anomaly, run make test-integration and review build/p3-verification/phase8/flash-resolution-flash-qnx.txt. That run also shows STALE DATA after the sensor stops. The runner owns its project test processes and performs bounded cleanup.
+
+## Tokens
+
+Production make all requires four nonzero values supplied by the group: FLOOD_TOKEN_SENSOR, FLOOD_TOKEN_ACTUATOR, FLOOD_TOKEN_TELEMETRY and FLOOD_TOKEN_HARNESS. The Makefile maps FLOOD_TOKEN_SENSOR to P1_SENSOR_TOKEN_VALUE for P1. Choose and transfer the production values through the group's private configuration process; do not commit real credentials. The values shown above are public disposable test fixtures. Static tokens are demonstration authentication only, not encryption or a cryptographic MAC.
+
+## Full production build status
+
+Do not use make all as a P3-only build. It includes P4 production telemetry sources. The latest assembled QNX x86_64 make all failed in P4-owned telemetry/telemetry.c because AF_INET was undeclared and risk_from_level was unused under -Werror. P3 standalone and the available P1/P2/P3 partial system were tested separately. Full production Mode C, L3 and L4 remain pending.
+
+## Troubleshooting and safe shutdown
+
+- SSH reports Corrupted MAC: use the SSH config above. Keep host-key checking enabled; do not disable it.
+- Broker service path already exists: check whether the project's broker is already running before starting another test. Let the active bounded test finish; do not kill unrelated processes.
+- Monitor reports token rejection: verify that the monitor's FLOOD_TOKEN_TELEMETRY value matches the broker runtime value.
+- Monitor says NO DATA: this is expected for standalone P3 when no sensor_node is running. Use make test-integration for real sensor records.
+- To stop the manual demo, the script sends SIGTERM, waits for the broker, and confirms /dev/name/local/flood_broker was removed. The QNX test runners also stop only the processes they launched.
+- make clean removes build/common-v1 only; it does not delete saved QNX evidence under build/p3-verification.
+
+## Private demonstration token setup
+
+A proposed local configuration is prepared outside this repository but is not yet group-approved. Use it only for private SIL runs; do not copy the actual values into this guide or Git. The Makefile maps FLOOD_TOKEN_SENSOR to P1_SENSOR_TOKEN_VALUE. Source the matching QNX runtime environment before starting the broker. Documentation examples must use placeholders only. Static tokens are demonstration authentication, not production cryptography.

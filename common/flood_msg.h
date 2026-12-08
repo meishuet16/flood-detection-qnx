@@ -59,12 +59,20 @@ typedef struct {
  uint64_t accepted,rejected,rejected_by_code[8],duplicates,out_of_order;
 } flood_telemetry_reply_t;
 _Static_assert(sizeof(flood_telemetry_reply_t)==176,"snapshot ABI size");
+_Static_assert(offsetof(flood_telemetry_reply_t,reply)==0,"snapshot ACK ABI offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,snapshot_version)==8,"snapshot version ABI offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,reserved0)==10,"snapshot reserved0 ABI offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,snapshot_bytes)==12,"snapshot byte-count ABI offset");
 _Static_assert(offsetof(flood_telemetry_reply_t,snapshot_ts_ns)==16,"snapshot clock offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,has_sensor)==24,"snapshot has-sensor ABI offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,reserved1)==28,"snapshot reserved1 ABI offset");
 _Static_assert(offsetof(flood_telemetry_reply_t,latest_sensor)==32,"snapshot sensor offset");
 _Static_assert(offsetof(flood_telemetry_reply_t,high_seq)==64,"snapshot source offset");
 _Static_assert(offsetof(flood_telemetry_reply_t,accepted)==80,"snapshot counters offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,rejected)==88,"snapshot rejected-count ABI offset");
 _Static_assert(offsetof(flood_telemetry_reply_t,rejected_by_code)==96,"snapshot rejects offset");
 _Static_assert(offsetof(flood_telemetry_reply_t,duplicates)==160,"snapshot duplicate offset");
+_Static_assert(offsetof(flood_telemetry_reply_t,out_of_order)==168,"snapshot out-of-order ABI offset");
 
 enum { E_VERSION=-1, E_LEN=-2, E_CRC=-3, E_TOKEN=-4,
        E_REPLAY=-5, E_STALE=-6, E_RANGE=-7, E_POLICY=-8 };

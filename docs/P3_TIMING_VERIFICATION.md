@@ -1,20 +1,38 @@
-# P3 independent timing verification
+# P3 QNX Timing and Trace Verification
 
-The initial verified native run completed 600 requests (540 sensors + 60 telemetry) over 60.001001563 seconds. Total declared normal arrival rate was 10/s, separate from the 200-query burst and concurrency tests. QNX 8.0 x86_64 ran in the existing VirtualBox floodqnx configuration: one vCPU, 1024 MiB RAM, host-only network. Both FIFO workers started at nominal 25. Actual received sensor priority was 15 and telemetry priority 10, read using scheduling APIs and recorded, never hardcoded as the result.
+## Final 60-second run
 
-| Observed metric (ns) | N | Minimum | Mean | P95 | P99 | Maximum | Budget | Violations |
+Final independent run on 8 December 2026: QNX 8.0 x86_64, VirtualBox guest configured with one vCPU and 1024 MiB. The load contained 540 sensor requests and 60 telemetry requests (600 total) over 60.000564539 seconds. Two SCHED_FIFO server workers had nominal priority 25. QNX scheduling information recorded actual received sensor priority 15 and telemetry priority 10. The first five seconds were captured with tracelogger.
+
+| Measurement | Samples | Minimum ns | Mean ns | P95 ns | P99 ns | Maximum observed ns | Budget ns | Violations |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Server CPU |600|21906|33715.69|44402|65268|191437|3000000|0|
-| Server elapsed |600|24446|53335.12|49171|68308|7364868|30000000|0|
-| Client response |600|32454|70431.99|73587|99832|7385215|30000000|0|
-| State mutex acquisition |600|40|179.46|390|440|520|not specified|not applicable|
+| Server thread CPU execution | 600 | 19,916 | 36,302.277 | 47,982 | 79,606 | 142,505 | 3,000,000 | 0 |
+| Server elapsed processing | 600 | 25,235 | 41,310.970 | 54,760 | 87,485 | 671,783 | 30,000,000 | 0 |
+| Client-observed response | 600 | 35,363 | 59,475.510 | 82,986 | 111,560 | 707,026 | 30,000,000 | 0 |
+| State-mutex timing scope | 600 | 480 | 2,003.320 | 2,589 | 3,079 | 42,158 | Not specified | N/A |
 
-These are observed instrumented results, not mathematically proven WCET. Virtualization and host scheduling can introduce delays outside the guest's control. No actuator deadline claim follows from this broker test. Burst/fault traffic is evaluated separately and is outside the normal arrival assumption.
+All rows report instrumented observations, not proven WCET. Server CPU begins after MsgReceive and ends after the single MsgReply/MsgError call. Server elapsed uses CLOCK_MONOTONIC around the same request-processing boundary. Client response surrounds MsgSend and includes scheduling and transport. Mutex scope is measured from immediately before lock acquisition to immediately after unlock; it includes acquisition wait, the bounded protected work and boundary-clock overhead, not just time owning the mutex. Clock queries happen outside the state lock.
 
-Server CPU uses CLOCK_THREAD_CPUTIME_ID from immediately after MsgReceive until after its single terminal MsgReply/MsgError call. Server elapsed uses CLOCK_MONOTONIC at the same boundaries and includes time descheduled after replying; it is deliberately distinct from client response. Client response is measured immediately around MsgSend and includes transport/scheduling. CPU and elapsed stop before formatting/emitting the TIMING measurement itself. State-mutex acquisition includes clock-read overhead and contention between the before-lock and after-lock timestamps; it is not lock hold time and does not include the separate subscription/logger mutexes. Quantiles use nearest-rank P95/P99. Snapshot copying, counter updates and validation remain bounded; formatting/IPC/disk work is outside state locks.
+Run totals: 600 successful replies; zero application rejects, timeouts, unexpected failures, terminal failures and logger drops; zero observed budget violations. Worker counts were 299 and 301. Source priority observations were SENSOR=15 and TELEMETRY=10.
 
-Raw initial evidence is preserved at build/p3-verification/phase6/initial-verified-run/: longrun-acceptance.txt, longrun-broker.csv, application.kev, application-trace.txt, timing-summary.json and raw-evidence-manifest.json. Small tracked copies of its summary and hashes are in docs/evidence/P3-initial-*.json. Subsequent runs retain latest paths plus history/ archives before overwriting. Host wall date and the VM's existing clock are not silently relabelled.
+## Clock measurement and trace
 
-The 1,951,324-byte initial trace was captured by actual tracelogger (-c -s 5 -S 16M -w -F2), covering the first five seconds of the workload. Host traceprinter successfully parsed application MSG_RX, MSG_OK and TIMING events. It is not a fabricated screenshot or a full 60-second kernel trace. Momentics/qde was not found in the SDK, installed application registry or searched application directories; System Profiler screenshot is BLOCKED by the missing IDE. The valid .kev is ready for a member with Momentics to open.
+The separate clock test performed 256,000 CLOCK_MONOTONIC reads in 500 batches of 512. Raw per-read minimum 17.613 ns, mean 18.782 ns, P95 17.791 ns, P99 53.975 ns, maximum 142.592 ns; same-loop control mean 2.523 ns; estimated incremental mean 16.259 ns. These are guest-specific noisy measurements, not guaranteed bounds.
 
-Reproduce from the initialized SDP shell: make acceptance. It executes make test (all independent P3/common cases), then test-longrun; summarizes all 600 raw samples and parses the actual trace. The broker runs for 63 seconds; the workload lasts at least 60. Test processes have bounded lifetimes and cleanup traps. All malformed traffic remains on the group's own local SIL VM. See P3_TRACEABILITY.md for scope and production-integration dependencies.
+QNX tracelogger captured the first five seconds of the final 60-second run. Retained files are application.kev and application-trace.txt. The trace is a real QNX kernel trace, but it does not cover the full workload. Momentics System Profiler was unavailable on this laptop; no GUI screenshot is claimed.
+
+## Raw evidence
+
+Ignored local evidence path: build/p3-verification/phase6/.
+
+- longrun-acceptance.txt — client and broker terminal output with per-request timing records.
+- longrun-broker.csv — parsed broker audit/timing output.
+- timing-summary.json — final min/mean/P95/P99/max statistics and budget counts.
+- application.kev — real QNX trace capture.
+- application-trace.txt — traceprinter output.
+- raw-evidence-manifest.json — binary and CSV hashes.
+- phase9/p3-standalone-monitor-qnx.txt — standalone broker and diagnostic monitor output.
+
+Reproduce the current final acceptance from PowerShell after preparing the QNX test target and pinned SSH configuration in docs/SETUP.md: initialize the QNX SDP environment and run make acceptance. The full command runs the functional suites before the long run and clock calibration. make test-integration separately re-executes the available-member QNX scenarios.
+
+No actuator guarantee follows from broker timing. Flood-rise, watchdog reaction and actuator output observations are documented separately in P3_INTEGRATION_RESULTS.md. An observed maximum is not a theoretical WCET proof.

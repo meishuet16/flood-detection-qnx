@@ -1,4 +1,4 @@
-/* Native broker sensor-path security; telemetry/subscription ABI is pending. */
+/* Native QNX broker for validated sensor, telemetry and registered-event IPC. */
 #include "flood_cfg.h"
 #include "rt_util.h"
 #include "tlog.h"
@@ -52,6 +52,7 @@ static int options(int argc,char **argv,broker_options_t *o) {
 }
 typedef struct {int chid,id,allow_test;} worker_args_t;
 static _Atomic int stopping,worker_error;
+static _Atomic unsigned ready_workers;
 static _Atomic unsigned replies,transport_errors,terminal_failures,log_drops,cancelled,abandoned;
 static _Atomic unsigned active_requests,max_active,handled[2];
 static broker_state_t application_state;
@@ -64,18 +65,38 @@ static _Thread_local uint64_t timing_cpu,timing_elapsed;
 static _Thread_local uint32_t timing_seq;
 static _Thread_local unsigned timing_kind,timing_source;
 static _Thread_local int timing_priority,timing_active;
-static uint64_t cpu_now(void) {
- struct timespec t;if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&t)==-1){atomic_store(&worker_error,errno);return 0;}
- return (uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec;
+static int cpu_now(uint64_t *out) {
+ struct timespec t;if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&t)==-1)return errno;
+ *out=(uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec;return 0;
 }
 static void timing_end(void) {
  if(!timing_active)return;
- uint64_t cpu=cpu_now(),elapsed=0;
- if(rt_now_ns(&elapsed)){atomic_store(&worker_error,EIO);return;}
- char note[160];int n=snprintf(note,sizeof(note),"lock_ns=%llu priority=%d kind=%u src=%u",(unsigned long long)broker_lock_timing_ns(),timing_priority,timing_kind,timing_source);
+ uint64_t cpu=0,elapsed=0;int error=cpu_now(&cpu);
+ if(!error)error=rt_now_ns(&elapsed);
+ timing_active=0;
+ if(error || cpu<timing_cpu || elapsed<timing_elapsed){atomic_store(&worker_error,error ? error:EIO);return;}
+ char note[160];int n=snprintf(note,sizeof(note),"lock_scope_ns=%llu priority=%d kind=%u src=%u",(unsigned long long)broker_lock_timing_ns(),timing_priority,timing_kind,timing_source);
  if(n<0 || (size_t)n>=sizeof(note)){atomic_store(&worker_error,EIO);return;}
- audit("TIMING",timing_seq,(int64_t)(cpu-timing_cpu),(int64_t)(elapsed-timing_elapsed),note);timing_active=0;
+ audit("TIMING",timing_seq,(int64_t)(cpu-timing_cpu),(int64_t)(elapsed-timing_elapsed),note);
 }
+#ifdef P3_TEST_REPLY_GATE
+static _Atomic int test_reply_failure_injected;
+/* Deterministic test-only rendezvous after MsgInfo and before MsgReply. This
+ * code is absent from the production broker build. */
+static void test_reply_gate(void) {
+ const char *directory=getenv("P3_TEST_REPLY_GATE_DIR");
+ if(!directory || !*directory) return;
+ char entered[512],release[512];
+ int a=snprintf(entered,sizeof(entered),"%s/before_reply",directory);
+ int b=snprintf(release,sizeof(release),"%s/release",directory);
+ if(a<0 || (size_t)a>=sizeof(entered) || b<0 || (size_t)b>=sizeof(release)) return;
+ FILE *marker=fopen(entered,"w");if(marker)fclose(marker);
+ const struct timespec tick={0,1000000L};
+ for(unsigned i=0;i<3000u && access(release,F_OK)!=0;++i) {
+  while(nanosleep(&tick,NULL)==-1 && errno==EINTR) {}
+ }
+}
+#endif
 /* A request is owned by the receiving worker until this single terminal call.
  * Failed terminal operations are recorded, never retried with a second reply. */
 static void finish(rcvid_t rcvid,int error,const void *reply,size_t length) {
@@ -87,9 +108,31 @@ static void finish(rcvid_t rcvid,int error,const void *reply,size_t length) {
   timing_end();atomic_fetch_sub(&active_requests,1);return;
  }
  if(pending.flags&_NTO_MI_UNBLOCK_REQ) {error=ETIMEDOUT;atomic_fetch_add(&cancelled,1);audit("REQUEST_CANCEL",0,rcvid,error,"owner observes kernel unblock flag");}
- int rc=error ? MsgError(rcvid,error):MsgReply(rcvid,0,reply,length);
+#ifdef P3_TEST_REPLY_GATE
+ int injected_reply_failure=0;rcvid_t terminal_rcvid=rcvid;
+ if(timing_kind==MSG_SENSOR && timing_seq==1) {
+  int expected=0;
+  if(atomic_compare_exchange_strong(&test_reply_failure_injected,&expected,1)) {
+   test_reply_gate();
+   if(!error && getenv("P3_TEST_FORCE_REPLY_ESRCH")) {
+    terminal_rcvid=(rcvid_t)-1;injected_reply_failure=1;
+   }
+  }
+ }
+#endif
+ int rc=error ? MsgError(rcvid,error):MsgReply(
+#ifdef P3_TEST_REPLY_GATE
+  terminal_rcvid,
+#else
+  rcvid,
+#endif
+  0,reply,length);
  if(rc==-1) {
   int e=errno;
+#ifdef P3_TEST_REPLY_GATE
+  if(injected_reply_failure) {atomic_fetch_add(&abandoned,1);audit("REPLY_FAIL",timing_seq,e,0,"test injected invalid rcvid after accepted state update; sender canceled");}
+  else
+#endif
   if(e==ESRCH || e==EBADF) {atomic_fetch_add(&abandoned,1);audit("CLIENT_GONE",0,e,0,"client left during terminal operation");}
   else {atomic_fetch_add(&terminal_failures,1);audit("REPLY_FAIL",0,e,0,"terminal call failed");}
  } else if(error) atomic_fetch_add(&transport_errors,1);
@@ -100,6 +143,7 @@ static void *server(void *arg) {
  worker_args_t *w=arg;
  int startup=rt_print_self(w->id ? "broker-server-1":"broker-server-0",SCHED_FIFO,PRIO_BROKER);
  if(startup) {atomic_store(&worker_error,-startup);return NULL;}
+ atomic_fetch_add(&ready_workers,1);
  while(!atomic_load(&stopping)) {
   union {struct _pulse pulse;uint16_t type;unsigned char bytes[P3_TEST_BUFFER_SIZE];} buffer;
   struct _msg_info info;memset(&buffer,0,sizeof(buffer));memset(&info,0,sizeof(info));
@@ -128,12 +172,15 @@ static void *server(void *arg) {
    } else audit("PULSE",0,buffer.pulse.code,buffer.pulse.value.sival_int,"no application action");
    continue;
   }
-  timing_cpu=cpu_now();if(rt_now_ns(&timing_elapsed)){atomic_store(&worker_error,EIO);break;}
-  broker_lock_timing_reset();timing_seq=0;timing_source=0;timing_kind=0;timing_priority=0;timing_active=1;
+  timing_active=0;broker_lock_timing_reset();timing_seq=0;timing_source=0;timing_kind=0;timing_priority=0;
   unsigned active=atomic_fetch_add(&active_requests,1)+1;
   unsigned high=atomic_load(&max_active);
   while(active>high && !atomic_compare_exchange_weak(&max_active,&high,active)) {}
   atomic_fetch_add(&handled[w->id],1);
+  uint64_t cpu_start=0,elapsed_start=0;int clock_error=cpu_now(&cpu_start);
+  if(!clock_error)clock_error=rt_now_ns(&elapsed_start);
+  if(clock_error){atomic_store(&worker_error,clock_error);finish(rcvid,EIO,NULL,0);continue;}
+  timing_cpu=cpu_start;timing_elapsed=elapsed_start;timing_active=1;
   int received_policy=0,received_priority=0;
   int scheduling_error=rt_get_sched(&received_policy,&received_priority);
   struct _client_info peer;memset(&peer,0,sizeof(peer));
@@ -142,7 +189,7 @@ static void *server(void *arg) {
   if(info.msglen>=(ssize_t)sizeof(audit_header)) memcpy(&audit_header,&buffer,sizeof(audit_header));
   timing_seq=audit_header.seq;timing_kind=audit_header.kind;timing_source=audit_header.src_id;timing_priority=received_priority;
   char detail[160];
-  int formatted=snprintf(detail,sizeof(detail),"worker=%d rcvid=%lld policy=%d priority=%d src=%u pid=%ld uid=%lu peer_error=%d",w->id,(long long)rcvid,received_policy,received_priority,audit_header.src_id,peer_error ? -1L:(long)peer.pid,peer_error ? 0UL:(unsigned long)peer.cred.euid,peer_error);
+  int formatted=snprintf(detail,sizeof(detail),"worker=%d rcvid=%lld policy=%d priority=%d scoid=%d kind=%u src=%u pid=%ld uid=%lu peer_error=%d",w->id,(long long)rcvid,received_policy,received_priority,info.scoid,audit_header.kind,audit_header.src_id,peer_error ? -1L:(long)peer.pid,peer_error ? 0UL:(unsigned long)peer.cred.euid,peer_error);
   if(formatted<0 || (size_t)formatted>=sizeof(detail) || scheduling_error) {finish(rcvid,EIO,NULL,0);atomic_store(&worker_error,EIO);continue;}
   audit("MSG_RX",audit_header.seq,info.msglen,info.srcmsglen,detail);
   if(info.msglen>=(ssize_t)sizeof(uint16_t) && buffer.type==_IO_CONNECT) {finish(rcvid,0,NULL,0);continue;}
@@ -175,7 +222,7 @@ static void *server(void *arg) {
   if(n<0 || (size_t)n>=sizeof(detail)) {atomic_store(&worker_error,EIO);}
   audit(status>0 ? "MSG_UNSUPPORTED":status ? "MSG_REJ":"MSG_OK",header.seq,header.src_id,status,detail);
   if(!status && header.kind==MSG_TELEMETRY_REQ) {
-   flood_telemetry_reply_t snapshot={0};snapshot.reply.seq_ack=header.seq;
+   flood_telemetry_reply_t snapshot;memset(&snapshot,0,sizeof(snapshot));snapshot.reply.seq_ack=header.seq;
    snapshot.snapshot_version=1;snapshot.snapshot_bytes=sizeof(snapshot);
    if(rt_now_ns(&snapshot.snapshot_ts_ns)) {finish(rcvid,EIO,NULL,0);continue;}
    snapshot.has_sensor=(uint32_t)view.has_sensor;snapshot.latest_sensor=view.latest;
@@ -203,10 +250,10 @@ int main(int argc,char **argv) {
  int e=tlog_init(o.log_dir,"broker");if(e) {fprintf(stderr,"tlog_init=%d\n",e);(void)broker_state_destroy(&application_state);return 1;}
  name_attach_t *service=name_attach(NULL,BROKER_NAME,0);
  if(!service) {perror("name_attach");(void)tlog_shutdown();(void)broker_state_destroy(&application_state);return 1;}
- printf("BROKER_READY name=%s chid=%d mode=%d duration=%u seed=%u scenario=%s test_handshake=%d\n",BROKER_NAME,service->chid,o.mode,o.duration,o.seed,o.scenario,o.test_handshake);fflush(stdout);
  int event_error=broker_events_init();
  if(event_error) {fprintf(stderr,"event init error=%d\n",event_error);name_detach(service,0);tlog_shutdown();broker_state_destroy(&application_state);return 1;}
  worker_args_t args[2];pthread_t threads[2];unsigned created=0;
+ atomic_store(&ready_workers,0u);
  pthread_attr_t attributes;int attr_ready=0;
  int create_error=pthread_attr_init(&attributes);if(!create_error) attr_ready=1;
  struct sched_param nominal={0};nominal.sched_priority=PRIO_BROKER;
@@ -220,8 +267,20 @@ int main(int argc,char **argv) {
  }
  if(attr_ready) {int e=pthread_attr_destroy(&attributes);if(e && !create_error) create_error=e;}
  if(create_error) fprintf(stderr,"worker creation error=%d\n",create_error);
- uint64_t now=0,start=0;int result=create_error ? 1:0;
- if(rt_now_ns(&start)) result=1;
+ uint64_t now=0,start=0,startup_start=0;int result=create_error ? 1:0;
+ if(!result && rt_now_ns(&startup_start)) result=1;
+ while(!result && atomic_load(&ready_workers)<created && !atomic_load(&worker_error)) {
+  if(rt_now_ns(&now) || now-startup_start>=2000000000ULL) {
+   atomic_store(&worker_error,ETIMEDOUT);result=1;break;
+  }
+  struct timespec pause={0,1000000};
+  if(nanosleep(&pause,NULL)==-1 && errno!=EINTR) {atomic_store(&worker_error,errno);result=1;}
+ }
+ if(created!=2 || atomic_load(&worker_error)) result=1;
+ if(!result) {
+  printf("BROKER_READY name=%s chid=%d mode=%d duration=%u seed=%u scenario=%s test_handshake=%d workers=%u event_delivery=ready\n",BROKER_NAME,service->chid,o.mode,o.duration,o.seed,o.scenario,o.test_handshake,created);fflush(stdout);
+  if(rt_now_ns(&start)) result=1;
+ }
  while(!result && !interrupted && !atomic_load(&worker_error)) {
   if(rt_now_ns(&now)) {result=1;break;}
   if(now-start>=(uint64_t)o.duration*1000000000ULL) break;
@@ -232,8 +291,9 @@ int main(int argc,char **argv) {
  for(unsigned i=0;i<created;++i) {int e=pthread_join(threads[i],NULL);if(e) {fprintf(stderr,"join error=%d\n",e);result=1;}}
  printf("BROKER_POOL created=%u handled0=%u handled1=%u max_active=%u\n",created,atomic_load(&handled[0]),atomic_load(&handled[1]),atomic_load(&max_active));
  if(atomic_load(&worker_error) || atomic_load(&terminal_failures)) result=1;
- printf("BROKER_COUNTS replies=%u errors=%u terminal_failures=%u log_drops=%u\n",atomic_load(&replies),atomic_load(&transport_errors),atomic_load(&terminal_failures),atomic_load(&log_drops));
  if(broker_events_shutdown()) result=1;
+ unsigned audit_drops=atomic_load(&log_drops),event_drops=broker_events_log_drops();
+ printf("BROKER_COUNTS replies=%u errors=%u terminal_failures=%u log_drops=%u audit_log_drops=%u event_log_drops=%u\n",atomic_load(&replies),atomic_load(&transport_errors),atomic_load(&terminal_failures),audit_drops+event_drops,audit_drops,event_drops);
  printf("BROKER_RECOVERY cancelled=%u abandoned=%u\n",atomic_load(&cancelled),atomic_load(&abandoned));
  if(name_detach(service,0)==-1) {perror("name_detach");result=1;}
  broker_state_view_t final={0};

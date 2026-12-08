@@ -19,7 +19,7 @@ def main():
  'server_cpu':describe([int(r['value1']) for r in timing],3000000),
  'server_elapsed':describe([int(r['value2']) for r in timing],30000000),
  'client_response':describe(client,30000000),
- 'state_mutex_wait':describe([int(re.search(r'lock_ns=(\d+)',r['note'])[1]) for r in timing]),
+ 'state_mutex_scope':describe([int(re.search(r'lock_scope_ns=(\d+)',r['note'])[1]) for r in timing]),
  'observed_priority_by_source':priorities,'normal_requests':600,'successful_replies':600,'application_rejections':0,'timeouts':0,'unexpected_failures':0}
  (E/'timing-summary.json').write_text(json.dumps(result,indent=2),encoding='utf-8');print(json.dumps(result,indent=2))
  assert all(result[k]['violations']==0 for k in ('server_cpu','server_elapsed','client_response'))
