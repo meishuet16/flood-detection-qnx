@@ -86,6 +86,68 @@ def run_start_ns(events: list[dict[str, Any]]) -> int | None:
     return min(starts) if starts else None
 
 
+def _parse_broker_stats(event: dict[str, Any]) -> tuple[int, int, tuple[int, ...]] | None:
+    """Return a validated cumulative broker snapshot, or None if malformed."""
+    if event.get("event") != "BROKER_STATS":
+        return None
+    try:
+        accepted = int(event["value1"])
+        rejected = int(event["value2"])
+        note = str(event.get("note", ""))
+        if accepted < 0 or rejected < 0 or not note.startswith("codes="):
+            return None
+        codes = tuple(int(value, 16) for value in note[6:].split(","))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if len(codes) != len(REJECT_CODES) or any(value < 0 for value in codes):
+        return None
+    if sum(codes) != rejected:
+        return None
+    return accepted, rejected, codes
+
+
+def _counter_delta(
+    baseline: tuple[int, ...], snapshots: list[tuple[dict[str, Any], tuple[int, ...]]]
+) -> Counter[str]:
+    """Compute cumulative-code deltas, tolerating a broker restart/reset."""
+    previous = baseline
+    deltas = [0] * len(REJECT_CODES)
+    for _, current in snapshots:
+        for index, value in enumerate(current):
+            deltas[index] += value - previous[index] if value >= previous[index] else value
+        previous = current
+    return Counter({
+        REJECT_CODES[-index - 1]: count
+        for index, count in enumerate(deltas) if count
+    })
+
+
+def _fallback_rejections(measured: list[dict[str, Any]]) -> tuple[Counter[str], str]:
+    """Count broker rejections, using harness results only when broker rows are absent."""
+    broker_rows = [
+        event for event in measured
+        if event.get("event") == "MSG_REJ"
+        and event.get("module", "").strip().lower() == "broker"
+        and event.get("value2", 0) < 0
+    ]
+    if broker_rows:
+        # MSG_REJ is the authoritative per-request record. FAULT_CASE is only
+        # a client-side report of the same request and would double count it.
+        source = "broker_msg_rej_window"
+        rows = broker_rows
+    else:
+        rows = [
+            event for event in measured
+            if event.get("event") == "FAULT_CASE" and event.get("value2", 0) < 0
+        ]
+        source = "harness_fault_case_window" if rows else "none"
+    counts: Counter[str] = Counter()
+    for event in rows:
+        code = event["value2"]
+        counts[REJECT_CODES.get(code, f"status_{code}")] += 1
+    return counts, source
+
+
 def summarize_run(run_dir: Path, warmup_override: float | None) -> dict[str, Any]:
     info = read_run_info(run_dir)
     events = read_events(run_dir)
@@ -174,39 +236,68 @@ def summarize_run(run_dir: Path, warmup_override: float | None) -> dict[str, Any
                 (next_output - miss["ts_ns"]) / 1_000_000.0)
     deadline_events = sum(event.get("event") == "DEADLINE_MISS" for event in measured)
     race_count = sum(event.get("event") == "RACE_DETECTED" for event in measured)
-    reject_counts: Counter[str] = Counter()
+    valid_broker_stats = [
+        (event, parsed[2])
+        for event in events
+        if (parsed := _parse_broker_stats(event)) is not None
+    ]
+    valid_broker_stats.sort(key=lambda item: item[0]["ts_ns"])
+    latest_broker_stats = valid_broker_stats[-1] if valid_broker_stats else None
     broker_accepted = None
     broker_rejected = None
-    for event in measured:
-        if event.get("event") == "BROKER_STATS":
-            broker_accepted = event["value1"]
-            broker_rejected = event["value2"]
-            note = event.get("note", "")
-            if note.startswith("codes="):
-                try:
-                    code_values = [int(value, 16) for value in note[6:].split(",")]
-                except ValueError:
-                    code_values = []
-                if len(code_values) == 8:
-                    reject_counts = Counter({
-                        REJECT_CODES[-index - 1]: count
-                        for index, count in enumerate(code_values) if count
-                    })
-    for event in measured:
-        if reject_counts:
-            break
-        if event.get("event") == "MSG_REJ":
-            code = event["value2"]
-            reject_counts[REJECT_CODES.get(code, f"status_{code}")] += 1
-        elif event.get("event") == "FAULT_CASE" and event["value2"] < 0:
-            reject_counts[REJECT_CODES.get(event["value2"], f"status_{event['value2']}")] += 1
+    if latest_broker_stats is not None:
+        latest_event, _ = latest_broker_stats
+        parsed_latest = _parse_broker_stats(latest_event)
+        assert parsed_latest is not None
+        broker_accepted, broker_rejected, _ = parsed_latest
 
-    queue_high_water = None
-    queue_drops = None
-    for event in measured:
-        if event.get("event") == "QUEUE_FINAL":
-            queue_high_water = event["value1"]
-            queue_drops = event["value2"]
+    in_window_stats = [
+        (event, codes) for event, codes in valid_broker_stats
+        if (cutoff is None or event["ts_ns"] >= cutoff)
+        and (end_cutoff is None or event["ts_ns"] < end_cutoff)
+    ]
+    baseline_stats = [
+        (event, codes) for event, codes in valid_broker_stats
+        if cutoff is not None and event["ts_ns"] < cutoff
+    ]
+    reject_counts: Counter[str]
+    if in_window_stats and baseline_stats:
+        baseline_event, baseline_codes = baseline_stats[-1]
+        reject_counts = _counter_delta(baseline_codes, in_window_stats)
+        reject_count_source = "broker_cumulative_delta"
+        reject_count_scope = (
+            "counter delta between the last pre-window and last in-window "
+            "snapshots; endpoints bound the measured window"
+        )
+        reject_count_start_ns = baseline_event["ts_ns"]
+        reject_count_end_ns = in_window_stats[-1][0]["ts_ns"]
+    elif in_window_stats:
+        # A zero-valued snapshot is still authoritative. Without a pre-window
+        # baseline its counters include warm-up and are labelled accordingly.
+        reject_counts = Counter({
+            REJECT_CODES[-index - 1]: count
+            for index, count in enumerate(in_window_stats[-1][1]) if count
+        })
+        reject_count_source = "broker_cumulative_snapshot"
+        reject_count_scope = (
+            "cumulative since broker start through the last in-window snapshot; "
+            "warm-up may be included because no pre-window baseline was logged"
+        )
+        reject_count_start_ns = None
+        reject_count_end_ns = in_window_stats[-1][0]["ts_ns"]
+    else:
+        reject_counts, reject_count_source = _fallback_rejections(measured)
+        reject_count_scope = "measured event window" if reject_count_source != "none" else "no rejection evidence"
+        reject_count_start_ns = cutoff
+        reject_count_end_ns = end_cutoff
+
+    # QUEUE_FINAL is emitted at telemetry shutdown and describes the entire
+    # telemetry process lifetime. It is intentionally not filtered to the
+    # warm-up/measurement interval.
+    queue_final_rows = [event for event in events if event.get("event") == "QUEUE_FINAL"]
+    queue_final = max(queue_final_rows, key=lambda event: event["ts_ns"]) if queue_final_rows else None
+    queue_high_water = queue_final["value1"] if queue_final else None
+    queue_drops = queue_final["value2"] if queue_final else None
 
     return {
         "run_id": run_dir.name,
@@ -215,6 +306,9 @@ def summarize_run(run_dir: Path, warmup_override: float | None) -> dict[str, Any
         "scenario": info.get("scenario", "unknown"),
         "warmup_s": warmup,
         "measured_duration_s": measured_duration,
+        "run_start_ns": start,
+        "measurement_start_ns": cutoff,
+        "measurement_end_ns": end_cutoff,
         "sample_count": len(cpa_triggers) if is_cpa else len(samples),
         "cpa_trigger_count": len(cpa_triggers),
         "cpa_skipped_trials": cpa_skipped_trials,
@@ -247,9 +341,17 @@ def summarize_run(run_dir: Path, warmup_override: float | None) -> dict[str, Any
         "race_detected": race_count,
         "broker_accepted": broker_accepted,
         "broker_rejected": broker_rejected,
+        "broker_counter_scope": "cumulative since broker start through latest valid snapshot"
+        if latest_broker_stats else "not available",
         "reject_codes": dict(sorted(reject_counts.items())),
+        "reject_count_source": reject_count_source,
+        "reject_count_scope": reject_count_scope,
+        "reject_count_start_ns": reject_count_start_ns,
+        "reject_count_end_ns": reject_count_end_ns,
         "queue_high_water": queue_high_water,
         "queue_drops": queue_drops,
+        "queue_summary_scope": "whole_run" if queue_final else "not available",
+        "queue_final_ts_ns": queue_final["ts_ns"] if queue_final else None,
         "latencies_ms": latency_ms,
         "fail_safe_reactions_ms": fail_safe_reactions_ms,
         "trace_files": [str(path.relative_to(run_dir)) for path in run_dir.rglob("*.kev")],
@@ -264,6 +366,7 @@ def write_summary(output_dir: Path, summaries: list[dict[str, Any]]) -> None:
         json.dumps(json_rows, indent=2), encoding="utf-8")
     columns = [
         "run_id", "mode", "scenario", "warmup_s", "measured_duration_s",
+        "run_start_ns", "measurement_start_ns", "measurement_end_ns",
         "sample_count", "cpa_skipped_trials",
         "matched_outputs",
         "unmatched_outputs", "latency_min_ms", "latency_mean_ms",
@@ -274,7 +377,10 @@ def write_summary(output_dir: Path, summaries: list[dict[str, Any]]) -> None:
         "sampler_hb_miss_events", "matched_fail_safe_reactions",
         "unmatched_fail_safe_reactions", "watchdog_to_output_min_ms",
         "watchdog_to_output_mean_ms", "watchdog_to_output_max_ms", "race_detected",
-        "broker_accepted", "broker_rejected", "queue_high_water", "queue_drops"
+        "broker_accepted", "broker_rejected", "broker_counter_scope",
+        "reject_count_source", "reject_count_scope", "reject_count_start_ns",
+        "reject_count_end_ns", "queue_high_water", "queue_drops",
+        "queue_summary_scope", "queue_final_ts_ns"
     ]
     with (output_dir / "analysis_summary.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=columns)
@@ -463,8 +569,11 @@ def main() -> int:
               f"{item['sampler_hb_miss_events']}) "
               f"degraded_data_age[mean/max]={item['degraded_data_age_mean_ms']}/"
               f"{item['degraded_data_age_max_ms']} ms "
-              f"races={item['race_detected']} queue={item['queue_high_water']}/"
-              f"{item['queue_drops']} rejects={item['reject_codes']}")
+              f"races={item['race_detected']} "
+              f"queue[{item['queue_summary_scope']}]={item['queue_high_water']}/"
+              f"{item['queue_drops']} "
+              f"rejects[{item['reject_count_source']};{item['reject_count_scope']}]="
+              f"{item['reject_codes']}")
     print(f"Wrote summary files to {args.output.resolve()}")
     if not has_plots:
         print("matplotlib is not installed; install host/requirements.txt to create box plots.",
