@@ -32,6 +32,14 @@ static void expect(const char *name,const void *data,size_t length,int expected)
  printf("CASE %s expected=%d actual=%d %s\n",name,expected,actual,ok ? "PASS":"FAIL");
  if(!ok) failed=1;
 }
+static void expect_enotsup(const char *name,const flood_hdr_t *header) {
+ uint64_t timeout=2000000000ULL;flood_reply_t reply={0};
+ if(TimerTimeout(CLOCK_MONOTONIC,_NTO_TIMEOUT_SEND|_NTO_TIMEOUT_REPLY,NULL,&timeout,NULL)==-1) {perror("TimerTimeout");failed=1;return;}
+ errno=0;int rc=MsgSend(connection,header,sizeof(*header),&reply,sizeof(reply));
+ int actual=rc==-1 ? errno:0;int ok=rc==-1 && actual==ENOTSUP;
+ printf("CASE %s expected_transport=ENOTSUP actual_errno=%d %s\n",name,actual,ok ? "PASS":"FAIL");
+ if(!ok) failed=1;
+}
 typedef struct {unsigned first,ok,replay;int error;} concurrent_arg_t;
 static void *concurrent_sender(void *arg) {
  concurrent_arg_t *a=arg;int co=name_open(BROKER_NAME,0);
@@ -86,6 +94,10 @@ int main(int argc,char **argv) {
  m=sensor(101,2101);expect("short_header",&m,31,E_LEN);
  unsigned char oversized[300]={0};memcpy(oversized,&m,sizeof(m));expect("receive_buffer_truncation",oversized,sizeof(oversized),E_LEN);
  m=sensor(101,2101);expect("rejected_higher_seq_not_committed",&m,sizeof(m),0);
+ m=sensor(103,2103);m.h.kind=MSG_ALERT;m.h.len=0;seal(&m);
+ expect_enotsup("reserved_MSG_ALERT",&m.h);
+ m=sensor(104,2104);m.h.kind=MSG_HEARTBEAT;m.h.len=0;seal(&m);
+ expect_enotsup("reserved_MSG_HEARTBEAT",&m.h);
  if(name_close(connection)==-1) {perror("name_close");return 1;}
  connection=name_open(BROKER_NAME,0);if(connection==-1) {perror("reconnect");return 1;}
  m=sensor(100,9000);expect("reconnect_does_not_reset_replay",&m,sizeof(m),E_REPLAY);

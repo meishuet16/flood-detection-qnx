@@ -8,7 +8,7 @@ The formal-duration normal Mode C run used a 10-second warm-up followed by 60 se
 
 Complementary production runs exercised the P4 bad-message harness (all eight rejection codes, including ACTUATE to E_POLICY), the P1/P2 flash actuator, registered asynchronous anomaly delivery, and Dashboard NO DATA, CURRENT DATA and STALE DATA states. These were short feature checks; they are not extra 60-second experiments.
 
-Technical Mode C integration is verified with actual production modules and the Windows Dashboard. The local demo token set has not been confirmed by all group members, so record group-token approval as pending and do not label these runs as the formally approved group experiment. P3-05 remains partial: its ACL and ACTUATE prohibition are verified, while ALERT and HEARTBEAT remain ENOTSUP until their application payload semantics are agreed. L4 experiments remain P4's responsibility; the fifteen formal L4 runs were not performed.
+Technical Mode C integration is verified with actual production modules and the Windows Dashboard. The local demo token set has not been confirmed by all group members, so record group-token approval as pending and do not label these runs as the formally approved group experiment. P3-05 is PASS for its specified access-policy criteria. P1 confirmed MSG_ALERT and MSG_HEARTBEAT are reserved for future use: anomalies use PULSE_ANOMALY plus PULSE_ANOMALY_SEQ, and heartbeat monitoring uses P2's local wd_kick(); no broker handlers are required from P1. The broker retains the source ACL and ENOTSUP behavior without committing accepted/replay/sensor state. No separate formal P2 confirmation is recorded. L4 experiments remain P4's responsibility; the fifteen formal L4 runs were not performed.
 
 ## Verified machine setup
 
