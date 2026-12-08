@@ -85,21 +85,32 @@ static int encode_json(const p4_dashboard_row_t *row, char *buffer,
     rejection_counts[used++] = ']';
     rejection_counts[used] = '\0';
     const char *risk = p4_risk_name(row->risk);
+    const char *sensor_state = "UNKNOWN";
+    switch (row->sensor_state) {
+    case P4_SENSOR_NO_DATA: sensor_state = "NO_DATA"; break;
+    case P4_SENSOR_CURRENT: sensor_state = "CURRENT"; break;
+    case P4_SENSOR_STALE: sensor_state = "STALE"; break;
+    case P4_SENSOR_UNKNOWN: sensor_state = "UNKNOWN"; break;
+    default: break;
+    }
     if (row->has_sensor) {
         length = snprintf(buffer, capacity,
             "{\"seq\":%" PRIu32 ",\"source_seq\":%" PRIu32
-            ",\"ts_ns\":%" PRIu64 ",\"risk\":\"%s\",\"level_mm\":%" PRId32
+            ",\"ts_ns\":%" PRIu64 ",\"sample_ts_ns\":%" PRIu64
+            ",\"sensor_state\":\"%s\",\"risk\":\"%s\",\"level_mm\":%" PRId32
             ",\"mean_level_mm\":%" PRId32 ",\"max_level_mm_1m\":%" PRId32
             ",\"rise_rate_mm_s\":%" PRId64 ",\"accepted\":%" PRIu64
             ",\"rejected\":%" PRIu64 ",\"rejected_by_code\":%s,\"queue_drops\":%" PRIu64
             ",\"queue_high_water\":%" PRIu32 ",\"anomaly\":%s}",
-            row->seq, row->source_seq, row->ts_ns, risk, row->level_mm,
+            row->seq, row->source_seq, row->ts_ns, row->sample_ts_ns,
+            sensor_state, risk, row->level_mm,
             row->mean_level_mm, row->max_level_mm_1m, row->rise_rate_mm_s,
             row->accepted, row->rejected, rejection_counts, row->queue_drops,
             row->queue_high_water, row->anomaly ? "true" : "false");
     } else {
         length = snprintf(buffer, capacity,
             "{\"seq\":%" PRIu32 ",\"source_seq\":null,\"ts_ns\":%" PRIu64
+            ",\"sample_ts_ns\":null,\"sensor_state\":\"NO_DATA\""
             ",\"risk\":\"UNKNOWN\",\"level_mm\":null,\"mean_level_mm\":null"
             ",\"max_level_mm_1m\":null,\"rise_rate_mm_s\":null"
             ",\"accepted\":%" PRIu64 ",\"rejected\":%" PRIu64
