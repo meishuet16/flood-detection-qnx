@@ -5,7 +5,7 @@
 ![QNX](https://img.shields.io/badge/RTOS-QNX%208.0-blue)
 ![C](https://img.shields.io/badge/Language-C%20%7C%20Python-lightgrey)
 ![SIL](https://img.shields.io/badge/Platform-VirtualBox%20SIL-blue)
-![Status](https://img.shields.io/badge/Status-Integration%20in%20progress-orange)
+![Status](https://img.shields.io/badge/Status-L3%20verified%20%7C%20L4%20pending-blue)
 
 ## 1. What is this project?
 
@@ -115,7 +115,7 @@ CP-B was tested using six 60-second runs, with the same seed, scenario and corre
 
 The separate ten-minute ring-buffer test processed 6,000 records without skipped samples. Mean sampling intervals in the six CP-B runs were within 0.003 ms of 100 ms, although the maximum observed interval spread was 69.589 ms.
 
-**Current status:** the P1/P3 candidate has passed QNX integration with the latest P2 production-source snapshot. The run verified accepted-sample-correlated anomaly delivery, normal and flash operation, manual acknowledgement, a CP-A handshake smoke test, flood transitions, watchdog stall/recovery, broker restart/reconnection, replay rejection and the tested coordinated restart order. P3 `make acceptance` also passed, including 600 successful requests over 60 seconds. These SIL builds use disposable fixture tokens. P2 sources are still on the member branch; approved production tokens and P4 telemetry/bridge/harness/dashboard sources are still unavailable. The CP-A run was 3 seconds rather than the full 60-second experiment, and VM timing does not establish a hardware deadline guarantee.
+**Current status:** the complete production QNX `make all` and full-system Mode C L3 path passed on QNX SDP 8.0 x86_64 with the production broker, sensor node, telemetry client and Windows Dashboard. The formal-duration run used a 10-second warm-up and 60-second measurement, counted 600 sensor samples and had zero application rejections, terminal failures, queue drops or log drops. Analyzer regression tests passed, and a controlled CP-A baseline/resolution comparison is preserved in the external P3 handoff package. P3-05 is PASS for its specified access-policy criteria; P1 and P2 confirmed ALERT and HEARTBEAT remain reserved and return ENOTSUP without changing accepted or replay state. Private demo tokens are configured outside Git under `%LOCALAPPDATA%\P3FloodDemo`; group-wide token approval remains pending. The formal fifteen-run L4 campaign remains P4's responsibility and has not been run. QNX SIL observations do not prove hardware timing guarantees or mathematical WCET.
 
 See [P1 test results and acceptance status](sensor_node/tests/P1_TRACEABILITY.md) for the complete evidence index.
 
@@ -138,7 +138,7 @@ Once the executable has been built and deployed to the QNX target, run:
 ./sensor_node --mode=resolution --duration=60 --seed=42 --scenario=flood_rise --log=/tmp/p1-resolution
 ```
 
-The integrated build will use `make all` when the production modules and shared Makefile are available. The current repository is not yet a complete production build.
+The complete production QNX build has passed with `make all`. The [setup guide](docs/SETUP.md) records the verified machine and run procedure; the external handoff package contains raw QNX logs, Dashboard evidence and analysis results.
 
 ## 8. Repository and team workflow
 
@@ -146,8 +146,8 @@ The integrated build will use `make all` when the production modules and shared 
 | --- | --- |
 | `sensor_node/` | Sensor node source code |
 | `sensor_node/tests/` | Tests, analysis script and integration guides |
-| `common/`, `broker/` | Planned shared contracts and IPC server |
-| `telemetry/`, `host/` | Planned telemetry and host dashboard |
+| `common/`, `broker/` | Shared contracts, security checks and native QNX IPC server |
+| `telemetry/`, `host/` | Production telemetry client, UDP bridge and host dashboard |
 
 Each member develops on their own branch and contributes meaningful commits. Review integration changes through pull requests and preserve individual commit history. The group target is at least 10 meaningful commits per member. Keep SDKs, credentials, temporary stubs, VM images and generated binaries out of Git.
 
