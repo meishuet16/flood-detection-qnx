@@ -68,13 +68,13 @@
 **Slide 6 · `normal_flash` (2×)**
 1. Bottom right: the command is typed in.
 2. Top right: the `THREAD_START … priority=20/28/15/30/24` lines.
-3. Top right: the red line `ACTUATOR risk=CRITICAL pump=ON siren=RED gate=CLOSED seq=12 latency_ms≈0.04`.
+3. Top right: the red line `ACTUATOR risk=CRITICAL pump=ON siren=RED gate=CLOSED seq=12 latency_ms≈0.04` (this run only; the formal results are on slide 17).
 4. Left: one block per second with `risk=CRITICAL … accepted=… rejected=0`.
 5. Left, at the end: `STALE DATA LINK`.
 
 **Slide 9 · `baseline_cpa` (2×) → `2` `baseline_cpb` (2×)**
 - CP-A, top right: `mutex_protocol=PTHREAD_PRIO_NONE`, then each `ACTUATOR … latency_ms=87–99`. Bottom right: `deadline_misses=48`.
-- CP-B, bottom right: `RACE_DETECTED count=240`, `replayed=120 out_of_order=120`, and the broker's `code5=120` (E_REPLAY).
+- CP-B, bottom right: `SAMPLER_SUMMARY samples=240` and `RACE_DETECTED count=240` (every sample over the whole ~24 s process, not just the 10 s window), `replayed=120 out_of_order=120`, and the broker's `code5=120` (E_REPLAY).
 - CP-B, left: `rejected=` keeps rising.
 
 **Slide 11 · `pi_only_cpa` (4×) → `2` `resolution_cpa` (2×) → `3` `resolution_cpb` (4×)**
