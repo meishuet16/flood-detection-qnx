@@ -1,81 +1,89 @@
-# Smart Flood Detection QNX — Demo 录制完整指南（6–8 分钟）
+# Smart Flood Detection QNX — Demo 指南
 
-> 全部命令都在 P2 的电脑上实测过（2026-12-11，main `f189a79`，VM `vbox-qnx800-x86_64`，**1 vCPU / 1 GB**，IP `192.168.56.101`）。
-> 正式实验结果（15 次 60 秒 + 故障场景）在本文最后的 **第 6 节**，report Table 4.1–4.4 直接用。
+> **▶ 最终版 slides（demo 已经真实录屏嵌进去）：https://meishuet16.github.io/flood-detection-qnx/**
+>
+> | 要做什么 | 看哪里 |
+> |---|---|
+> | 录 6–8 分钟 video：谁讲哪页、讲什么 | [`presentation/SPEAKER_SCRIPT.md`](../presentation/SPEAKER_SCRIPT.md) |
+> | 录制设置、时间线、每个 demo clip 要指哪一行 | [`presentation/DEMO_SCRIPT.md`](../presentation/DEMO_SCRIPT.md) |
+> | 老师要看 **live** demo / 自己在 VM 上重跑 | 本文 §1、§4 |
+> | 重新录 slides 里的 9 个 demo 视频 | 本文 §4.2 |
+> | 正式实验数字（report Table 4.1–4.4） | 本文 §6 和 [`results/FORMAL_RESULTS.md`](results/FORMAL_RESULTS.md) |
+>
+> 全部命令 2026-12-11 实测过：VM `vbox-qnx800-x86_64`，**1 vCPU / 1 GB**，IP 通常是 `192.168.56.101`。
+> 下面所有路径都是相对 **repo 根目录**。
 
 ---
 
-## 0. 画面布局：三格终端（Windows Terminal 一个窗口）
-
-> **最终录制脚本（逐页台词 + 什么时候切 demo）：[`presentation/DEMO_SCRIPT.md`](../presentation/DEMO_SCRIPT.md)**。
-> Demo 已经真实录屏好，放在 slides 第 6、9、11、13 页。下面的现场操作是备用（老师要看 live 时用）。
+## 0. 画面布局：一个 Windows Terminal，三格
 
 ```
 ┌──────────────────────────────┬──────────────────────────────┐
 │                              │  右上：Internal Logs (QNX)    │
 │  左：Dashboard               │  follow_logs.sh 自动跟最新 run │
-│  python host/dashboard.py    │  THREAD_START / ACTUATOR /    │
+│  host/dashboard.py           │  THREAD_START / ACTUATOR /    │
 │  每秒一包 UDP 数据             │  RACE_DETECTED / HB_MISS      │
 │                              ├──────────────────────────────┤
 │                              │  右下：Experiment Runner (QNX)│
-│                              │  打 demo.sh 命令               │
+│                              │  ssh 进 VM，打 demo.sh 命令    │
 └──────────────────────────────┴──────────────────────────────┘
 ```
-- `demo\prep_demo.ps1` 最后会自动开这个三格窗口（或单独跑 `demo\open_layout.ps1`）。
-- 用 Zoom / Meet 录：分享整个屏幕 + 四个人开摄像头。
+
+| 格子 | 跑的是什么 | 来源 |
+|---|---|---|
+| 左 Dashboard | `python host/dashboard.py --bind=0.0.0.0 --port=5005 --silence-timeout=3` | Windows |
+| 右上 Internal Logs | `ssh … "sh /tmp/flood-demo/follow_logs.sh"`：自动 `tail -f` **最新一次** run 的 `sensor_node.stdout.log`，新 run 开始会自动切过去 | VM |
+| 右下 Experiment Runner | `demo/runner_pane.ps1`：ssh 进 VM 的 shell，在这里打 `demo.sh` | VM |
+
+- `demo\prep_demo.ps1` 最后会自动开这个窗口；只想重开窗口就跑 `demo\open_layout.ps1`（IP 不同就加 `-Ip 192.168.56.xxx`）。
+- slides 第 6、9、11、13 页的视频就是这个画面的真实录屏。
 
 ---
 
-## 1. 录前准备 / 每次电脑或 VM 重启后（不用录）
+## 1. 每次电脑或 VM 重启后（不用录）
 
-> **只要电脑或 VM 重启过，就从 1.1 重新做一次。** VM 关机后不会自己开，IP 也可能变；1.1 的脚本会开 VM、重新找 IP、重新编译和拷贝（重复跑没关系），并清掉 VM 上旧的 demo log（VM 的 `/tmp` 只有约 63 MB）。下面所有路径都是相对 **repo 根目录**（例如 `C:\Users\User\OneDrive\Documents\ubiquitous\flood-detection-qnx`）。
+> **只要电脑或 VM 重启过，就重新跑一次 1.1。** VM 关机后不会自己开，IP 也可能变。脚本会开 VM、重新找 IP、`make all`、拷贝到 VM、清掉旧 log（VM 的 `/tmp` 只有约 63 MB），重复跑没关系。
 
-### 1.0 一次性前提（已经做好的话跳过）
-- Oracle VirtualBox 7.x、QNX SDP 8.0 装在 `%USERPROFILE%\qnx800`，Python 3 + `pip install -r host/requirements.txt`
+### 1.0 一次性前提（已经做好就跳过）
+- Oracle VirtualBox 7.x；QNX SDP 8.0 装在 `%USERPROFILE%\qnx800`；Python 3 + `pip install -r host/requirements.txt`；**Windows Terminal**（三格布局要用）
 - VM：1 vCPU、1 GB、Host-Only 网卡（本机 VM 名 `vbox-qnx800-x86_64`；demo laptop 是 `floodqnx`）
-- 私人 demo token 文件 `p3-demo-tokens.local.ps1` 和 `p3-demo-tokens.local.env`（**不在 Git 里**），放在 `%LOCALAPPDATA%\P3FloodDemo\` 或 `%USERPROFILE%\Downloads\`
+- 私人 demo token 文件 `p3-demo-tokens.local.ps1` 和 `p3-demo-tokens.local.env`（**不在 Git 里**），放在 `%LOCALAPPDATA%\P3FloodDemo\` 或 `%USERPROFILE%\Downloads\`。格式见 [`docs/p3-demo-tokens.example.env`](../docs/p3-demo-tokens.example.env)
 - ssh key 已经能免密码登录 VM
 
-### 1.1 一键准备（开 VM → 找 IP → make all → 拷贝 → 开两个窗口）
-在 repo 根目录开 PowerShell：
+### 1.1 一键准备（开 VM → 找 IP → make all → 拷贝 → 开三格窗口）
 ```powershell
 powershell -ExecutionPolicy Bypass -File demo\prep_demo.ps1
 ```
-VM 名不一样（例如 demo laptop）就加参数：
+VM 名不一样（例如 demo laptop）：
 ```powershell
 powershell -ExecutionPolicy Bypass -File demo\prep_demo.ps1 -VmName floodqnx
 ```
+其他参数：`-VmIp <IP>`（不自动找）、`-TokenDir <文件夹>`、`-QnxSdp <路径>`、`-NoWindows`（不开窗口）。
+
 最后看到：
-- `VM IP = 192.168.56.xxx`（IP 会自动找，重启后变了也没关系）
+- `VM IP = 192.168.56.xxx`
 - `pidin info` 显示 `FreeMem:...MB/1023MB` 和只有一行 `Processor1`
-- `READY.`
+- `READY.` 和 `Windows Terminal opened: Dashboard (left) | Internal Logs (top right) | Experiment Runner (bottom right).`
 
-脚本会**自动开两个新窗口**：标题 `Dashboard`（已经在跑 dashboard）和 `QNX`（已经 ssh 进 VM）。把 QNX 放左、Dashboard 放右，就可以直接跳到 1.4。
-（不想自动开窗口：加 `-NoWindows`，然后照 1.2、1.3 手动开。）
-
-### 1.2 手动开右边 Dashboard 窗口（脚本已开就跳过）
-在 repo 根目录：
-```powershell
-python host/dashboard.py --bind=0.0.0.0 --port=5005 --silence-timeout=3
-```
-出现 `Dashboard listening on 0.0.0.0:5005 (UDP). Ctrl+C to stop.` 就好，然后**先别动它**，等 QNX 那边跑起来它就会自动刷新。
-- 一开始会印 `UDP status: NO DATA (waiting for the first valid packet)` —— 正常。
-- 如果 QNX 跑了它还是 NO DATA → Windows 防火墙弹窗点 **Allow**（或在防火墙里允许 Python 的 UDP 5005）。
-
-### 1.3 手动开左边 QNX 终端（脚本已开就跳过；IP 用 1.1 印出来的）
-```powershell
-ssh -o MACs=hmac-sha2-256 root@192.168.56.101
-```
-（不加 `-o MACs=hmac-sha2-256` 会报 `Corrupted MAC on input`。）
-
-### 1.4 先试跑一次（不录），确认两边都正常
+### 1.2 先试跑一次（不录），确认三格都正常
+在 **右下 Experiment Runner** 打：
 ```sh
 sh /tmp/flood-demo/demo.sh resolution flash 5
 ```
-右边 Dashboard 要出现几行 `sensor=CURRENT DATA ... risk=CRITICAL` 和 `** ANOMALY **`。
+- 右上：出现 `THREAD_START …`，然后红色 `ACTUATOR risk=CRITICAL pump=ON siren=RED gate=CLOSED seq=12 latency_ms=0.0xx`
+- 左边：几块 `sensor=CURRENT DATA … risk=CRITICAL … ** ANOMALY **`，结束 3 秒后 `STALE DATA LINK`
 
-### 1.5 录屏
-电脑没装 OBS → 最简单：**Zoom / Google Meet / Teams 开会，四个人开摄像头，你分享整个屏幕，按 Record**。一次过就同时有屏幕 + 四张脸（作业要求 "all members with faces visible"）。
+### 1.3 没有 Windows Terminal / 想手动开
+```powershell
+python host/dashboard.py --bind=0.0.0.0 --port=5005 --silence-timeout=3
+```
+```powershell
+ssh -t -o MACs=hmac-sha2-256 root@192.168.56.101 "sh /tmp/flood-demo/follow_logs.sh"
+```
+```powershell
+ssh -o MACs=hmac-sha2-256 root@192.168.56.101
+```
+（三个 PowerShell 窗口各跑一条。不加 `-o MACs=hmac-sha2-256` 会报 `Corrupted MAC on input`。Dashboard 一直 NO DATA → 防火墙弹窗点 **Allow**。）
 
 ---
 
@@ -115,62 +123,65 @@ Dashboard 每秒收到一个 UDP JSON 包（来自 QNX 的 `telemetry_genai_clie
 
 ## 3. `demo.sh` 是什么
 
-QNX 里的 `sh /tmp/flood-demo/demo.sh <mode> <scenario> [秒数]`：
+在 VM 上：`sh /tmp/flood-demo/demo.sh <mode> <scenario> [秒数]`
 1. 按顺序启动 `ipc_security_broker` → `sensor_node` → `telemetry_genai_client`，同时开 `tracelogger` 录 `.kev`；
 2. 跑 warm-up 2 秒 + 你给的秒数；
-3. 结束后印三段输出：**sensor_node (P1+P2)**、**telemetry (P4)**、**broker (P3)**。
+3. 结束后在 Runner 印三段总结：**sensor_node (P1+P2)**、**telemetry (P4)**、**broker (P3)**。
 
-跑的时候左边会停住一段时间（大约 秒数 + 15 秒）——**这段时间镜头切到右边 Dashboard 讲解**，剪辑时可以 2× 加速。
+跑的时候 Runner 会停住大约 **秒数 + 15 秒**，这段时间看右上的 Internal Logs 和左边的 Dashboard。
+log 在 VM 的 `/tmp/flood-demo/logs/<时间>_<mode>_<scenario>_r1/`。
+
+| mode | 意思 |
+|---|---|
+| `baseline` | 问题存在：`PTHREAD_PRIO_NONE`、40 ms 锁、不加锁写 sensor record |
+| `pi_only` | 只加 priority inheritance（CP-A 用） |
+| `resolution` | 全部修好：PI + copy-only 锁 + mutex ring buffer + sequence 检查 |
 
 ---
 
-## 4. 逐段录制脚本
+## 4. Demo 命令（和 slides 一一对应）
 
-### 🎬 0:00–1:30 · P1 —— Sensor、Context awareness、CP-B
+### 4.1 Live demo：老师要现场看时，在 Runner 打这些
 
-| 步骤 | 做什么 | 画面上要指出来的 | 建议台词（英文） |
+| Slide | 命令 | 右上 / Runner 要指出来的 | 左边 Dashboard |
 |---|---|---|---|
-| 1 | Slides：SDG 11/13、Flood Tracker 论文、5 个模拟传感器、风险状态机表 | — | "We adapted Flood Tracker (Al Amin et al., 2026) into a QNX software-in-the-loop prototype for SDG 11 and 13." |
-| 2 | 左边打 `uname -a; pidin info \| head -4` | `QNX ... 8.0.0`、`1023MB`、只有一个 `Processor1` | "This is a real QNX 8.0 virtual target with one CPU and 1 GB RAM." |
-| 3 | `sh /tmp/flood-demo/demo.sh resolution flash 5` | **右边**：水位跳高，`risk=CRITICAL`、`** ANOMALY **`。**左边**：`THREAD_START ... priority=20/28/15/30/24 expected=...`；`ACTUATOR risk=CRITICAL pump=ON siren=RED gate=CLOSED seq=12 latency_ms=0.0xx`；`PULSE seq=12 level_mm=2603`；`SAMPLER_SUMMARY mean_interval_ns≈100000000 overruns=0` | "Every 100 ms the sampler is released by a POSIX timer pulse. A flash flood reaches CRITICAL at sample 12; the actuator turns on the pump, red siren and closes the gate in about 0.04 ms — well under the 20 ms deadline — and an anomaly pulse goes to the broker." |
-| 4 | `sh /tmp/flood-demo/demo.sh baseline flood_rise 10` | **左边**：`mutex_protocol=PTHREAD_PRIO_NONE`、`RACE_DETECTED count=...`（很大）、`UPLINK_SUMMARY ... replayed=... out_of_order=...`；broker `code5=`（E_REPLAY）> 0。**右边**：`reject codes: E_REPLAY:..` | "In baseline the sampler updates level and rainfall without a lock, with a 2 ms window, so fusion reads torn snapshots — every record is a race. Old records are also re-sent and the broker rejects them as E_REPLAY." |
-| 5 | `sh /tmp/flood-demo/demo.sh resolution flood_rise 10` | `RACE_DETECTED count=0`、`replayed=0 out_of_order=0`；broker `SECURITY_STATE ... rejected=0`；右边 `reject codes: none` | "With a mutex-protected ring buffer of immutable records and sequence checking, races and replays drop to zero." |
-| 6 | Slides：CP-B 正式结果表（第 6 节） | — | 念数字 |
+| 6 正常 | `sh /tmp/flood-demo/demo.sh resolution flash 5` | `THREAD_START … priority=20/28/15/30/24`；`ACTUATOR risk=CRITICAL … seq=12 latency_ms≈0.04` | `risk=CRITICAL`、`** ANOMALY **` |
+| 9 CP-A 问题 | `sh /tmp/flood-demo/demo.sh baseline cpa_controlled 10` | `mutex_protocol=PTHREAD_PRIO_NONE`；`ACTUATOR … latency_ms=87–99`；`deadline_misses=48` | |
+| 9 CP-B 问题 | `sh /tmp/flood-demo/demo.sh baseline flood_rise 10` | `RACE_DETECTED count=240`；`replayed=120 out_of_order=120`；broker `code5=120` | `rejected=` 一直涨、`reject codes: E_REPLAY:…` |
+| 11 PI only | `sh /tmp/flood-demo/demo.sh pi_only cpa_controlled 10` | `PTHREAD_PRIO_INHERIT`；`latency_ms≈40`；还是 miss | |
+| 11 修好 CP-A | `sh /tmp/flood-demo/demo.sh resolution cpa_controlled 10` | `latency_ms≈0.01–0.03`；`deadline_misses=0` | |
+| 11 修好 CP-B | `sh /tmp/flood-demo/demo.sh resolution flood_rise 20` | `RACE_DETECTED count=0`；`replayed=0`；`STATE seq=169 risk=1`、`seq=337 risk=2` | NORMAL → ADVISORY → WARNING、`reject codes: none` |
+| 13 安全 | `sh /tmp/flood-demo/demo.sh resolution bad_msg 8` | 8 行 `FAULT_CASE … PASS`；`SECURITY_REJECT_COUNTS code1=1 … code8=1` | `rejected=8` |
+| 13 watchdog | `sh /tmp/flood-demo/demo.sh resolution stall_sampler 8` | `WATCHDOG HB_MISS thread=sampler` → `NORMAL+WD_DEGRADED siren=YELLOW` → `STATE seq=20 risk=4` → `heartbeats recovered` → `STATE seq=25 risk=0` | `risk=DEGRADED` 再回 NORMAL |
+| 13 broker 挂掉 | `sh /tmp/flood-demo/demo.sh resolution kill_broker 30` | `(restarted broker gen2)`；`disconnects=10`；`accepted` 继续涨；`SHUTDOWN_OK` | 中间短暂 STALE，之后恢复 |
 
-### 🎬 1:30–3:00 · P2 —— Actuator、Watchdog、CP-A（你的部分）
+其他场景（slides 没录，问答时可以现场跑）：
 
-| 步骤 | 做什么 | 画面上要指出来的 | 建议台词 |
-|---|---|---|---|
-| 1 | Slides：架构图 + Ti/Ci/Di/Pi 表 + CP-A 受控试验 4 步（uplink 15 拿锁 → hog 22 → trigger 29 → actuator 30） | — | "CP-A is priority inversion. Each 500 ms trial: the priority-15 uplink takes the alarm-state lock, a priority-22 hog spins for 60 ms, then a priority-29 publisher needs the lock so the priority-30 actuator can respond." |
-| 2 | `sh /tmp/flood-demo/demo.sh baseline cpa_controlled 10` | `mutex_protocol=PTHREAD_PRIO_NONE`；`THREAD_START role=cpa_test priority=29`、`role=cpa_hog priority=22`；一排黄/绿 `ACTUATOR ... latency_ms=87–96`；`ACTUATOR_SUMMARY ... deadline_misses=`（几乎全部） | "Without priority inheritance the hog preempts the lock holder: about 90 ms latency, every trial misses the 20 ms deadline." |
-| 3 | `sh /tmp/flood-demo/demo.sh pi_only cpa_controlled 10` | `mutex_protocol=PTHREAD_PRIO_INHERIT`；`latency_ms≈40.0`；还是 miss | "With PTHREAD_PRIO_INHERIT the uplink is boosted above the hog, so the hog's 60 ms disappears — but the 40 ms critical section remains. Priority inheritance alone is not enough." |
-| 4 | `sh /tmp/flood-demo/demo.sh resolution cpa_controlled 10` | `latency_ms≈0.01–0.03`；`deadline_misses=0` | "With inheritance plus a copy-only critical section, latency is about 20 microseconds and there are zero misses." |
-| 5 | `sh /tmp/flood-demo/demo.sh resolution stall_sampler 8` | 依次出现：`WATCHDOG HB_MISS thread=sampler` → `ACTUATOR risk=NORMAL+WD_DEGRADED pump=OFF siren=YELLOW` → `STATE seq=20 risk=4`（4 = DEGRADED）→ `WATCHDOG heartbeats recovered` → `ACTUATOR risk=NORMAL ... siren=OFF` → `STATE seq=25 risk=0` | "The sampler is stalled for one second. The 250 ms watchdog reports a missed heartbeat, the actuator fails safe with a yellow warning within half a millisecond, the state goes DEGRADED, and it recovers to NORMAL after five valid samples." |
-| 6 | 切到 **VS Code System Profiler**（见第 5 节），先开 baseline、再开 pi_only 的 wide trace | baseline：`cpa_test`(tid 8, 29) 状态 **MUTEX**，`cpa_hog`(tid 9, 22) RUNNING，`uplink`(tid 5) 一直 **15**；pi_only：`uplink`(tid 5) 变成 **priority 29**，hog 只能 READY | "The kernel trace confirms it: in baseline the uplink stays at priority 15 and the hog runs; with PTHREAD_PRIO_INHERIT the uplink inherits priority 29 from the blocked publisher." |
-| 7 | 打开 `demo\results\analysis\cp-a_latency_boxplot.png` | 三个箱子对 20 ms 红线 | "Across three 60-second runs per mode — 360 trials each — baseline averaged 92.6 ms with 360 misses, PI-only 40.1 ms still with 360 misses, and resolution 12 microseconds with zero misses." |
+| 命令 | 看什么 |
+|---|---|
+| `sh /tmp/flood-demo/demo.sh resolution kill_telemetry 15` | broker 记到 `DISCONNECT … kernel disconnect`，`BROKER_STOP result=0`；Dashboard 10 秒后 STALE |
+| `sh /tmp/flood-demo/demo.sh resolution burst 8` | `BROKER_COUNTS replies=… errors=0` |
+| `sh /tmp/flood-demo/demo.sh resolution cpu_hog 10` | `role=fault_harness policy=1 priority=22`；`max_interval_ns≈357000000 overruns=0`、`deadline_misses=0` |
+| `sh /tmp/flood-demo/demo.sh resolution host_down 8` | 看到 `Close the Windows dashboard now` → 在 Dashboard 格按 **Ctrl+C**，回 Runner 按 **Enter**；`TELEMETRY_STOP result=0`、`SHUTDOWN_OK`。之后重开 Dashboard（§1.3 第一条） |
+| `sh /tmp/flood-demo/demo.sh resolution flood_rise 40` | Dashboard 讲解用：30 秒时出现 `Display-only status summary (template)` |
 
-### 🎬 3:00–4:30 · P3 —— IPC & Security
+台词不在这里重复，全部在 [`presentation/SPEAKER_SCRIPT.md`](../presentation/SPEAKER_SCRIPT.md)。
 
-| 步骤 | 做什么 | 画面上要指出来的 | 建议台词 |
-|---|---|---|---|
-| 1 | Slides：IPC 序列图（`name_attach("flood_broker")`、MsgSend/MsgReceive/MsgReply、pulse、`MsgDeliverEvent`）+ 安全机制表 | — | "The broker is a separate process; sensor_node talks to it only through native synchronous message passing." |
-| 2 | `sh /tmp/flood-demo/demo.sh resolution bad_msg 8` | 8 行 `FAULT_CASE ... wrong_version expected=-1 actual=-1 PASS` … `actuate_policy expected=-8 actual=-8 PASS`；broker `SECURITY_REJECT_COUNTS code1=1 ... code8=1`；右边 `rejected=` 增加、`reject codes: E_VERSION:1, ...` | "The fault harness sends eight malformed messages — wrong version, length, CRC, token, replayed sequence, stale timestamp, out-of-range value and an ACTUATE command — and each is rejected with the correct code. Telemetry has no actuator authority." |
-| 3 | `sh /tmp/flood-demo/demo.sh resolution kill_telemetry 15` 然后 `grep DISCONNECT /tmp/flood-demo/logs/*kill_telemetry_r1/broker_gen1/*.csv` | `"DISCONNECT" ... "kernel disconnect"`；broker `BROKER_STOP result=0`；右边 10 秒后 `STALE DATA LINK` | "When telemetry is killed the kernel sends _PULSE_CODE_DISCONNECT; the broker cleans up the client and keeps running." |
-| 4 | `sh /tmp/flood-demo/demo.sh resolution kill_broker 30` | `(restarted broker gen2)`；`UPLINK_SUMMARY ... disconnects=N`，但 `accepted` 继续增加；sensor_node `SHUTDOWN_OK` | "If the broker dies, the local alarm path inside sensor_node keeps working, and the uplink reconnects automatically after the broker restarts." |
-| 5 | Slides：QNX vs FreeRTOS vs µC/OS-II 矩阵 | — | 结论 |
+### 4.2 重新录 slides 里的 9 个 demo 视频
 
-### 🎬 4:30–6:30 · P4 —— Dashboard、Fault injection、Results
+slides 的视频来自 `demo/screen_record.py`：它开三格窗口、自动在 Runner 打字跑命令、把 Windows Terminal 窗口录成 `presentation/demo-videos/<clip>.webm`（10 fps、1920 宽、VP8）。
 
-| 步骤 | 做什么 | 画面上要指出来的 | 建议台词 |
-|---|---|---|---|
-| 1 | `sh /tmp/flood-demo/demo.sh resolution flood_rise 40`（镜头主要拍**右边**） | 照第 2 节逐行讲：水位曲线越来越高、`risk` 从 NORMAL → ADVISORY（约第 17 秒）→ WARNING（约第 34 秒）、`accepted` 增加、`queue=1/64 drops=0`；30 秒时出现 `Display-only status summary (template)`；结束 3 秒后 `STALE DATA LINK` | "The telemetry client pulls a snapshot from the broker every second, aggregates 1-minute statistics and sends JSON over UDP. Anomalies arrive asynchronously. The 30-second summary is display-only and never affects alarms." |
-| 2 | `sh /tmp/flood-demo/demo.sh resolution host_down 8` → 看到 `Close the Windows dashboard now` 时，到**右边按 Ctrl+C**，回左边按 **Enter** | `TELEMETRY_COUNTS udp_sent=... udp_failures=...`、`TELEMETRY_STOP result=0`，sensor_node 照常 `SHUTDOWN_OK` | "Closing the dashboard does not block telemetry or the local alarm." |
-| 3 | **重新开 Dashboard**（1.2 的命令） | | |
-| 4 | `sh /tmp/flood-demo/demo.sh resolution burst 8` | broker `BROKER_COUNTS replies=... errors=0`、`max_active=` | "200 telemetry requests in one second — the broker stays responsive." |
-| 5 | `sh /tmp/flood-demo/demo.sh resolution cpu_hog 10` | `THREAD_START role=fault_harness policy=1 priority=22`（FIFO 22）；sensor `SAMPLER_SUMMARY ... max_interval_ns≈357000000 overruns=0`、`deadline_misses=0`、没有 HB_MISS | "A free-running priority-22 hog busy-waits 300 ms every second. Because it outranks the priority-20 sampler, sampling intervals stretch up to about 357 ms, but no samples are lost, the watchdog never fires and there are no deadline misses. This is why the CP-A numbers come from the controlled trials instead." |
-| 6 | 打开正式结果图 + 表（第 6 节）：`demo\results\analysis\cp-a_latency_boxplot.png` | 念表 | "All numbers are maximum observed latency under the declared load — not a proven WCET." |
-
-### 🎬 6:30–7:00 · 四个人一起结尾
+```powershell
+powershell -ExecutionPolicy Bypass -File demo\prep_demo.ps1 -NoWindows
+```
+```powershell
+python demo/screen_record.py
+```
+- 全部 9 个约 7 分钟，**录的时候不要动电脑**（窗口要在最前面）。
+- 只重录几个：`python demo/screen_record.py fault_stall baseline_cpa`
+- clip 名：`normal_flash`、`baseline_cpa`、`baseline_cpb`、`pi_only_cpa`、`resolution_cpa`、`resolution_cpb`、`fault_bad_msg`、`fault_stall`、`fault_kill_broker`
+- 需要 Python 的 `opencv-python` 和 `Pillow`。
+- 录好后 commit + push 到 `main`，GitHub Pages 会自动重新部署 slides。
 
 ---
 
@@ -208,7 +219,7 @@ traces\wide_20261211\resolution\cpa_resolution_wide.kev
    点 21528 让左下 Details 显示，**截图①**。同样的模式在 ≈1.5198 s 再出现一次（Event 27344–27346）。
 5. 切到 **`cpa_baseline_wide.kev`**（上面和下面两个 tab 都切），Owner Filters 只勾 **`sensor_node (7479323)`** 的 Thread 5 和 Thread 8，Filter 输入 `29`：**只有 Thread 8，没有 Thread 5**。**截图②**。
 6. （可选）`cpa_resolution_wide.kev`：tid 8 几乎不进 MUTEX。
-7. 截图放 report **Appendix C**；video 里 P2 段直接在 VS Code 展示同样画面。
+7. 截图放 report **Appendix C**。slides 第 19 页已经用了这些截图；video 里也可以直接在 VS Code 现场展示。
 
 已截好的图：`demo\results\profiler\pi_only_boost_1.015s.png`、`pi_only_boost_1.520s.png`、`baseline_no_boost.png`。
 
@@ -223,7 +234,7 @@ traces\wide_20261211\resolution\cpa_resolution_wide.kev
 ## 6. 正式实验结果（L4，已跑完）
 
 完整表格（report Table 4.1–4.4 直接用）：`demo\results\FORMAL_RESULTS.md`
-图：`demo\results\analysis\cp-a_latency_boxplot.png`、`cp-b_latency_boxplot.png`
+图：`demo\results\analysis\cp-a_latency_boxplot.png`、`cp-b_latency_boxplot.png`（log 刻度，每个点都画出来；用 `host/analyze.py` 生成）
 原始 log + .kev：`logs\formal_20261211\`（22 个 run，每个有 `run_info.txt`；**git-ignored，只在录制那台电脑上**，交 code zip 时一起打包）
 
 条件：1 vCPU / 1 GB / host-only，seed 42，每次 10 s warm-up + 60 s，main `f189a79`。
@@ -283,7 +294,10 @@ traces\wide_20261211\resolution\cpa_resolution_wide.kev
 | ssh 连不上 | VM 没开 / IP 变了 → 重跑 `demo\prep_demo.ps1`（会自动开 VM、找 IP） |
 | Dashboard 一直 NO DATA | 防火墙放行 Python UDP 5005；确认 dashboard 是先开的 |
 | `missing QNX binary` / `No such file` | 还没 stage（或换了 VM）→ 重跑 `demo\prep_demo.ps1` |
-| 想重录某段 | 直接再跑同一条 `demo.sh` |
+| 想重录某段 | live：直接再跑同一条 `demo.sh`；slides 视频：`python demo/screen_record.py <clip名>` |
+| 三格窗口没出现 | 没装 Windows Terminal → 照 §1.3 手动开三个窗口 |
+| 右上 Internal Logs 没东西 | 要先在 Runner 跑一次 `demo.sh`；它只跟最新的 run |
+| VM `/tmp` 满了（`No space left`） | Runner 里 `rm -rf /tmp/flood-demo/logs/*`（每次 run 约 2 MB） |
 | `p3-demo-tokens.local.ps1 ... not found` | token 文件不在 `%LOCALAPPDATA%\P3FloodDemo` 或 Downloads → 加 `-TokenDir <文件夹>` |
 | `make all failed` | QNX SDP 不在 `%USERPROFILE%\qnx800` → 加 `-QnxSdp <路径>` |
 | 录完要看自己这次 demo 的图 | `powershell -ExecutionPolicy Bypass -File demo\analyze_demo.ps1 -VmIp <IP>`（输出在 `logs\demo_session\`） |
