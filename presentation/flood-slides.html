@@ -686,17 +686,17 @@
 
 <!-- 14 CP-B RESULTS -->
 <section class="slide" data-title="CP-B results" style="padding-top:90px">
-  <div class="eyebrow rv" style="--d:0">Formal L4 · flood_rise · 3 × 60 s per mode · 1,800 samples each</div>
+  <div class="eyebrow rv" style="--d:0">Formal L4 · flood_rise · 3 × 60 s per mode · races: 1,800 samples · latency: 9 outputs</div>
   <h2 class="rv" style="--d:1;margin-top:12px">CP-B — coherent snapshots, every time</h2>
   <div class="bar"></div>
   <div style="display:grid;grid-template-columns:1fr 640px;gap:40px">
     <div class="tiles">
-      <div class="tile card rv" style="--d:2"><div class="k">Inconsistent snapshots</div><div class="ba"><span class="b" data-count="1800">1,800</span><span class="x">→</span><span class="a">0</span></div><p>baseline → resolution</p></div>
+      <div class="tile card rv" style="--d:2"><div class="k">Inconsistent snapshots</div><div class="ba"><span class="b" data-count="1800">1,800</span><span class="x">→</span><span class="a">0</span></div><p>over 1,800 samples per mode</p></div>
       <div class="tile card rv" style="--d:3"><div class="k">Broker replay rejects (E_REPLAY)</div><div class="ba"><span class="b" data-count="900">900</span><span class="x">→</span><span class="a">0</span></div><p>old records caught by sequence check</p></div>
-      <div class="tile card rv" style="--d:4"><div class="k">Mean sample-to-output latency</div><div class="ba"><span class="b" style="font-size:52px">2.16<small> ms</small></span><span class="x">→</span><span class="a" style="font-size:52px">0.034<small> ms</small></span></div><p>baseline includes a deliberate 2 ms split-update window</p></div>
+      <div class="tile card rv" style="--d:4"><div class="k">Mean sample-to-output latency</div><div class="ba"><span class="b" style="font-size:52px">2.16<small> ms</small></span><span class="x">→</span><span class="a" style="font-size:52px">0.034<small> ms</small></span></div><p>9 state-change outputs per mode (3 per run); baseline includes the 2 ms split window injected to expose the race</p></div>
       <div class="tile card rv" style="--d:5"><div class="k">Wrong state transitions</div><div class="ba"><span class="a">0</span><span class="x">and</span><span class="a">0</span></div><p>ADVISORY / WARNING / CRITICAL at seq 169 / 337 / 499 in every run</p></div>
     </div>
-    <div class="card rv" style="--d:3;padding:16px;align-self:start"><img src="assets/cp-b_latency_boxplot.png" alt="Box plot of CP-B sample-to-output latency, baseline versus resolution" style="width:100%;display:block"></div>
+    <div class="card rv" style="--d:3;padding:16px;align-self:start"><img src="assets/cp-b_latency_boxplot.png" alt="Log-scale box plot of CP-B sample-to-output latency, baseline 2.16 ms mean versus resolution 0.034 ms mean, 9 outputs each" style="width:100%;display:block"></div>
   </div>
   <p class="note rv" style="--d:6">Fix: copy the whole record under the mutex, check freshness on the copy, and reject old sequence numbers at the broker.</p>
 </section>
