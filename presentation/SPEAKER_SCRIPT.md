@@ -1,154 +1,233 @@
-# Speaker script: who says what on each slide (4 people)
+# Speaker script: simple version (4 people, about 7:30)
 
-> This goes with `presentation/flood-slides.html` (23 slides) and runs about **7:45**, within the 6–8 min limit.
-> Lines in `[square brackets]` are actions, not spoken.
-> **P2 shares the screen and presses the keys.** On a demo slide the clip plays automatically: press `2` / `3` to switch clips, and use the on-screen 1× / 2× / 4× buttons for speed.
-> Recording setup and what to point at in each demo clip: [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
+> **Rule for this script:** pretend the audience knows nothing about QNX or real-time systems. Use short sentences and one idea at a time. Every technical word is explained once, with an everyday example.
+>
+> - Slides: `presentation/flood-slides.html`, live at https://meishuet16.github.io/flood-detection-qnx/
+> - `[Square brackets]` are actions; don't read them aloud.
+> - **P2 shares the screen and presses the keys.** On a demo slide the video starts by itself. Press `2` or `3` for the next clip, use the **2×** button for speed, and press `P` to pause.
+> - Recording setup: [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
 
-| Speaker | Name | Slides | Speaking time |
+| Speaker | Name | Slides | About |
 |---|---|---|---|
-| **P1** | Lee Mei Shuet | 1, 2, 3, 4, 5, 6 (first half), 9 (CP-B), 11 (CP-B) | ~2:00 |
-| **P2** | Wong Jia Hui | 1, 7, 8, 9 (CP-A), 10, 11 (CP-A), 13 (stall), 16, 17, 19 | ~2:15 |
-| **P3** | Loh Su Ting | 1, 12, 13 (bad_msg, kill_broker), 20, 21 | ~1:30 |
-| **P4** | Christ Ting Shin Ling | 1, 6 (dashboard), 14, 15, 18, 22 | ~1:40 |
+| **P1** | Lee Mei Shuet | 1, 2, 3, 4, 5, 6 (first part), 9 (clip 2), 11 (clip 3) | 2:00 |
+| **P2** | Wong Jia Hui | 1, 7, 8, 9 (clip 1), 10, 11 (clips 1–2), 13 (clip 2), 16, 17, 19 | 2:15 |
+| **P3** | Loh Su Ting | 1, 12, 13 (clips 1 and 3), 20, 21 | 1:30 |
+| **P4** | Christ Ting Shin Ling | 1, 6 (second part), 14, 15, 18, 22 | 1:40 |
+
+**Two ideas the whole talk is built on.** Say them the same way every time.
+- **Problem A, priority inversion:** an ambulance stuck behind a slow lorry. The most urgent job is forced to wait for an unimportant one.
+- **Problem B, race condition:** reading a page while someone is still writing it. You get half old and half new information.
 
 ---
 
-## Slide 1 · Cover (0:00–0:25) · all 4
-[All four cameras on. Each person speaks in turn.]
+## Slide 1 · Cover · all four (0:00–0:25)
 
-**P1:** "Hi, I'm Lee Mei Shuet. I built the sensor node and the CP-B race-condition experiment."
+[All four cameras on.]
 
-**P2:** "I'm Wong Jia Hui. I handled the actuator, the watchdog and the CP-A priority-inversion experiment."
+**P1:** "Hi, I'm Mei Shuet. I built the sensor part of the system."
 
-**P3:** "I'm Loh Su Ting, responsible for the IPC security broker."
+**P2:** "I'm Jia Hui. I built the alarm part, and the safety checks."
 
-**P4:** "And I'm Christ Ting Shin Ling, responsible for telemetry, fault injection and the test evidence. This is our Smart Flood Detection System on QNX Neutrino, supporting SDG 11 and SDG 13."
+**P3:** "I'm Su Ting. I built the security part, which checks every message."
 
-## Slide 2 · Why we built this (0:25–0:50) · P1
-**P1:** "Floods are Malaysia's most frequent natural disaster — this photo is Pendang, Kedah, in September 2024. Our application is adapted from Flood Tracker by Al Amin and colleagues, 2026 — a published multi-sensor IoT flood-monitoring system — which we rebuilt as a real-time QNX software-in-the-loop system. Three things make flood warning hard: water rises fast, networks often fail during a flood, and many sensors update at the same time. So our goal is a QNX detector whose local safety path stays predictable, even when monitoring is slow or offline."
+**P4:** "And I'm Christ. I built the dashboard and did the testing. Together, we built a **flood warning system** that runs on **QNX**, a real-time operating system used in cars and factories."
 
-## Slide 3 · Why real-time control (0:50–1:05) · P1
-**P1:** "That gives four real-time needs. Sense: readings arrive concurrently. Decide: the risk level must come from one coherent snapshot. Act: the local alarm cannot wait for the network. Report: monitoring must stay secure without delaying safety."
+## Slide 2 · Why we built this (0:25–0:55) · P1
 
-## Slide 4 · System architecture (1:05–1:35) · P1
-**P1:** "We run three QNX processes. **sensor_node** holds the sampler, fusion, actuator and watchdog threads, so the whole alarm path stays inside one process. **flood_broker** checks every message — CRC, token, sequence number and policy — before accepting it. **telemetry** collects one snapshot per second and sends JSON over UDP to the Windows dashboard. The orange lock is where our first problem, priority inversion, happens. The ring buffer is where the second problem, torn sensor snapshots, happens."
+**P1:** "Floods are the most common natural disaster in Malaysia. This photo is from Kedah in 2024.
 
-## Slide 5 · Section 01: Normal system demo (1:35–1:40) · P1
-**P1:** "Let's see the system in a normal run."
-[P2 presses → to go to slide 6. The clip plays. Press **2×**.]
+Our idea comes from a published research project called **Flood Tracker**, by Al Amin and colleagues, 2026. It uses many sensors to watch floods. We rebuilt it as a **real-time** system.
 
-## Slide 6 · DEMO: normal run (1:40–2:00) · P1 → P4
-[On screen, a real Windows Terminal: left Dashboard, top right Internal Logs, bottom right Experiment Runner.]
+Why? Three reasons. Water rises fast, so the warning must be on time. The internet often fails during a flood, so the alarm must work on its own. And many sensors update at once, so mixing old and new readings gives the wrong answer."
 
-**P1:** "Bottom right, we run a flash-flood scenario on the QNX VM. Top right are the internal logs: each thread starts with its designed priority — actuator 30, fusion 28, sampler 20. At sample 12 the water reaches CRITICAL, and the actuator turns on the pump, the red siren and closes the gate — in this run, in about 0.04 milliseconds, far below the 20 millisecond deadline. The formal numbers come later, on slide 17."
+## Slide 3 · Why real-time (0:55–1:10) · P1
 
-**P4:** "On the left is the dashboard. It receives one UDP packet per second: risk level, water level, and the broker's accepted and rejected counts. When the run ends it reports a stale link. The dashboard only displays — the alarm never depends on it."
+**P1:** "So our system does four things. **Sense**: read the sensors. **Decide**: work out the flood risk. **Act**: sound the alarm, with no internet needed. **Report**: send the data to a dashboard, safely. The important rule is that reporting must never slow down the alarm."
 
-## Slide 7 · Section 02: Problem run (2:00–2:05) · P2
-**P2:** "Now the problem run — baseline mode, with no fixes."
+## Slide 4 · How the system is built (1:10–1:40) · P1
 
-## Slide 8 · CP-A: one trial (2:05–2:30) · P2
-**P2:** "Our first problem, CP-A, is priority inversion. Every 500 milliseconds the low-priority uplink, priority 15, takes the alarm lock. A priority-22 hog then spins for 60 milliseconds, and 2 milliseconds later a priority-29 thread needs the same lock so the priority-30 actuator can respond within 20 milliseconds. In baseline the hog keeps preempting the lock holder, so the actuator waits almost 100 milliseconds."
-[P2 presses → to go to slide 9.]
+**P1:** "The system has three separate programs.
 
-## Slide 9 · DEMO: problem run (2:30–3:05) · P2 → P1
-[Clip 1, CP-A baseline, at 2×.]
+The first, on the left, is the **sensor node**. It reads the sensors, decides the risk and controls the alarm. The whole alarm path is inside this one program, so it never waits for anything outside.
 
-**P2:** "Top right says PTHREAD_PRIO_NONE — no priority inheritance. Each actuator line shows a latency between 87 and 99 milliseconds. At the end, the summary reports 48 deadline misses out of 48 trials."
+The second is a **security broker**. Think of it as a security guard: it checks every message before letting it through.
 
-[P2 presses `2` for clip 2, CP-B baseline, at 2×.]
+The third sends the data to a **dashboard** on a laptop, once per second.
 
-**P1:** "Our second problem, CP-B. In baseline the sampler writes the water level and the rainfall without a lock, so fusion reads a half-updated record. Over the whole demo process — 240 samples, including warm-up and shutdown — every single sample is a race: 240 out of 240. Old records are also re-sent, and the broker rejects them as E_REPLAY — you can see the rejected count rising on the dashboard."
+The orange lock and the ring buffer mark where our two problems happen. We'll show you both."
 
-## Slide 10 · Section 03: Resolution run (3:05–3:10) · P2
-**P2:** "Now the same experiments with our fixes turned on."
+## Slide 5 · Section: Normal demo (1:40–1:45) · P1
 
-## Slide 11 · DEMO: resolution run (3:10–3:50) · P2 → P1
-[Clip 1, PI only, at 4×.]
+**P1:** "First, let's see the system working normally."
 
-**P2:** "First, priority inheritance only. The uplink now inherits priority 29, so the hog's 60 milliseconds disappear — but the 40 millisecond critical section is still there. Latency is about 40 milliseconds, still a miss."
+[P2 presses →. The video starts. Press **2×**.]
 
-[P2 presses `2` for clip 2, resolution, at 2×.]
+## Slide 6 · DEMO: normal run (1:45–2:10) · P1 → P4
 
-**P2:** "With priority inheritance plus a short, copy-only critical section, latency drops to about 20 microseconds, and the summary shows zero deadline misses."
+[The screen has three parts: the dashboard on the left, the system's log at the top right, and where we type commands at the bottom right.]
 
-[P2 presses `3` for clip 3, CP-B resolution, at 4×.]
+**P1:** "At the bottom right, we start a flash-flood test. At the top right, the system starts its jobs. Each job has a priority number, and a higher number means more urgent. The alarm has the highest, **30**.
 
-**P1:** "For CP-B, we copy the whole record under a mutex and check sequence numbers. Races and replays both drop to zero, and the risk level goes to ADVISORY and WARNING at exactly the right samples."
+[When the red ACTUATOR line appears:] The water reaches **CRITICAL**. The alarm turns the pump on, turns the siren red and closes the gate. It took about **0.04 milliseconds** in this run. Our limit is 20 milliseconds."
 
-## Slide 12 · Section 04: SIL & fault injection (3:50–3:55) · P3
-**P3:** "Next, we inject faults to test security and recovery."
+**P4:** "On the left is the dashboard. It gets one update every second, showing the risk level and the water level. When the test ends, it says 'stale data link' because no more data is coming. The dashboard only **shows** information. Even if it is closed, the alarm still works."
 
-## Slide 13 · DEMO: fault injection (3:55–4:45) · P3 → P2 → P3
-[Clip 1, bad_msg, at 2×.]
+## Slide 7 · Section: Problem run (2:10–2:15) · P2
 
-**P3:** "We send eight bad messages: wrong version, wrong length, bad CRC, wrong token, a replayed sequence, a stale timestamp, an out-of-range value, and a command to control the actuator. All eight are rejected with the correct error code — telemetry has no authority over the actuator."
+**P2:** "Now let's turn off our fixes and see what goes wrong."
 
-[P2 presses `2` for clip 2, stall_sampler, at 2×.]
+## Slide 8 · Problem A explained (2:15–2:40) · P2
 
-**P2:** "Here we freeze the sampler for one second. The watchdog detects the missed heartbeat, the actuator fails safe with a yellow warning, the state becomes DEGRADED, and then it recovers to NORMAL by itself."
+**P2:** "Our first problem is called **priority inversion**. Think of an **ambulance stuck behind a slow lorry**.
 
-[P2 presses `3` for clip 3, kill_broker, at 4×.]
+Here, a low-priority job, the uplink, holds a lock on the alarm data. Then the urgent alarm job needs that same lock, so it has to wait. Worse, a medium job, the hog, keeps pushing the slow lorry aside, so the wait gets longer and longer.
 
-**P3:** "Finally, we kill the broker and restart it 10 seconds later. The local alarm keeps running the whole time, and the uplink reconnects to the new broker automatically."
+The alarm should answer in 20 milliseconds. Instead it waits almost 100."
 
-## Slide 14 · Fault injection results (4:45–5:05) · P4
-**P4:** "This table summarises all six fault tests from the formal campaign. All of them pass, including a burst of 200 requests answered in 2.6 milliseconds and a CPU hog with zero deadline misses. We also report one honest finding: once, during the stall test, the watchdog took 1.16 milliseconds, slightly over its 1 millisecond budget."
+[P2 presses →.]
 
-## Slide 15 · Section 05: Timing analysis (5:05–5:10) · P4
-**P4:** "Now the timing analysis, using the formal runs."
+## Slide 9 · DEMO: problem run (2:40–3:15) · P2 → P1
 
-## Slide 16 · Ti, Ci, Di, Pi (5:10–5:30) · P2
-**P2:** "This table lists our seven tasks with their period, CPU budget, deadline and priority. Total utilisation is 17.4 percent. That is only a utilisation reference, not a schedulability proof — with blocking, schedulability has to come from response-time analysis and measurement. Response time is the task's own budget, plus blocking, plus interference from higher-priority tasks — and blocking is exactly what CP-A attacks."
+[Clip 1, CP-A baseline, at **2×**. At 2× speed, the alarm lines appear at about 3 s and the summary at about 14 s on the player clock.]
 
-## Slide 17 · CP-A results (5:30–5:55) · P2
-**P2:** "Over three 60-second runs per mode — 360 trials each — baseline averaged 92.6 milliseconds and missed all 360 deadlines. PI-only averaged 40.1 milliseconds and still missed all 360. Resolution averaged 12 microseconds with zero misses. So we need both fixes together."
+**P2:** "At the bottom right, the mode says **baseline**: no fix. At the top right, every alarm line shows how long the alarm waited: around **90 milliseconds**, every time.
 
-## Slide 18 · CP-B results (5:55–6:15) · P4
-**P4:** "For CP-B, over 1,800 samples per mode, inconsistent snapshots drop from 1,800 to zero, and replay rejections from 900 to zero. Latency is measured on the nine state-change outputs: from 2.16 milliseconds — which includes the 2 millisecond window we injected to expose the race — down to 0.034 milliseconds. The risk level changes at the same samples in every run."
+[Pause when the summary appears.] The summary says **48 deadline misses out of 48 tries**. Every single one was late."
 
-## Slide 19 · System Profiler evidence (6:15–6:40) · P2
-**P2:** "The QNX kernel trace confirms the priority inheritance. In the pi_only trace, event 21527 shows the priority-29 thread blocking on the mutex. In the very next event, 21528, the uplink is running at priority 29 instead of 15. In the baseline trace, the uplink never runs above 15."
+[P2 presses `2` for clip 2, CP-B baseline, at **2×**.]
 
-## Slide 20 · Broker response time (6:40–7:00) · P3
-**P3:** "We measure broker timing end to end in four steps: stamp the send time at the producer, transport the message through the secure path, match the reply by its sequence number, and compute the elapsed time from that same log pair."
+**P1:** "Our second problem is a **race condition**. Think of **reading a page while someone is still writing it**.
 
-## Slide 21 · RTOS comparison (7:00–7:25) · P3
-**P3:** "We compared QNX with FreeRTOS and µC/OS-II. QNX was the best fit for this system because of three things: separate memory-protected processes, so a broker crash cannot corrupt the sensor node; message passing with priority inheritance; and System Profiler traces we can use as evidence."
+The sensor job writes the water level and the rainfall one after the other, with no lock. The decision job sometimes reads in between, so it gets half old and half new data.
 
-## Slide 22 · Closing (7:25–7:45) · P4 + all
-**P4:** "To conclude: determinism is a system property. Our system is concurrent, coherent, local and verifiable. Our timing results are observed statistics — mean, percentiles and maximum — under our declared load. None of them is a proven worst-case execution time."
+At the end, the log counts **240 races in 240 samples**: every reading was mixed up. Old data was also sent again, and the security broker rejected it. You can see the 'rejected' number going up on the dashboard."
+
+## Slide 10 · Section: Resolution run (3:15–3:20) · P2
+
+**P2:** "Now the same tests, with our fixes turned on."
+
+## Slide 11 · DEMO: resolution run (3:20–4:00) · P2 → P1
+
+[Clip 1, PI only, at **4×**.]
+
+**P2:** "Fix number one is called **priority inheritance**. While the slow job holds the lock, it borrows the urgent job's priority, so the medium job can't push it aside. It's like giving the lorry a siren too.
+
+The wait drops from about 90 to about **40 milliseconds**. That's better, but still too slow."
+
+[Press `2` for clip 2, resolution, at **2×**.]
+
+**P2:** "Fix number two: hold the lock for a much **shorter** time, just long enough to copy the data. With both fixes together, the wait is about **0.02 milliseconds**, and **zero** deadline misses."
+
+[Press `3` for clip 3, CP-B resolution, at **4×**.]
+
+**P1:** "For the race condition, the writer now finishes the whole record behind a lock before anyone can read it. Each record also has a number, so old data is rejected. Result: **zero races**, nothing rejected, and the risk level goes up step by step at exactly the right time."
+
+## Slide 12 · Section: Fault tests (4:00–4:05) · P3
+
+**P3:** "Next, we break things on purpose, to check the system stays safe."
+
+## Slide 13 · DEMO: fault injection (4:05–4:55) · P3 → P2 → P3
+
+[Clip 1, bad_msg, at **2×**.]
+
+**P3:** "We send **eight bad messages**: a wrong version, a broken checksum, a wrong password token, an old message sent again, and even a message trying to control the alarm. The security broker rejects **all eight**, each with the right reason. Outside programs cannot control the alarm."
+
+[Press `2` for clip 2, stall_sampler, at **2×**.]
+
+**P2:** "Now we freeze the sensor job for one second. A **watchdog**, like a guard checking that everyone is still awake, notices straight away. The alarm switches to a safe **yellow warning**, the system reports **DEGRADED**, and when the sensor comes back, everything returns to normal by itself."
+
+[Press `3` for clip 3, kill_broker, at **4×**.]
+
+**P3:** "Finally, we kill the security broker completely and restart it ten seconds later. The local alarm **keeps working** the whole time, and the system reconnects by itself."
+
+## Slide 14 · Fault test results (4:55–5:15) · P4
+
+**P4:** "Here are all six fault tests from our full experiment. All of them **passed**. For example, 200 requests at once were all answered in under 3 milliseconds.
+
+We also found one small issue, and we report it honestly: once, the watchdog took 1.16 milliseconds, just over its 1 millisecond budget."
+
+## Slide 15 · Section: Timing results (5:15–5:20) · P4
+
+**P4:** "Now, the measured numbers."
+
+## Slide 16 · Timing plan (5:20–5:40) · P2
+
+**P2:** "Before building, we gave every job four numbers: how often it runs, how much CPU time it may use, its deadline, and its priority. The alarm has the shortest deadline, 20 milliseconds, and the highest priority, 30.
+
+All the jobs together use only about **17 percent** of the CPU. That's a good sign, but it doesn't prove that every deadline is met, because waiting for locks isn't counted. That's why we **measured** it."
+
+## Slide 17 · Problem A results (5:40–6:05) · P2
+
+**P2:** "We ran each mode three times for one minute: **360 tries** each.
+
+With no fix, the alarm waited about **93 milliseconds** on average and missed the deadline **every time**. With fix one only, about **40 milliseconds**, still missing every time. With both fixes, about **0.01 milliseconds**, and **zero misses**.
+
+So we need **both** fixes together."
+
+## Slide 18 · Problem B results (6:05–6:25) · P4
+
+**P4:** "For the race condition, we checked **1,800 readings** in each mode. With no fix, **all 1,800** were mixed up, and **900** old messages were rejected. With the fix: **zero** and **zero**.
+
+The response time also dropped, from about 2 milliseconds to 0.03. Part of the 2 milliseconds is a small delay we added on purpose, so the problem would show up clearly."
+
+## Slide 19 · Proof from the system trace (6:25–6:45) · P2
+
+**P2:** "QNX can record everything that happens inside the system, like a flight recorder. In this recording you can see the moment the urgent job waits for the lock. **Right after that**, the slow job runs at the urgent job's priority, **29** instead of 15. That's fix number one, working exactly as designed. With no fix, the slow job never goes above 15."
+
+## Slide 20 · Message timing (6:45–7:00) · P3
+
+**P3:** "We also timed the security broker. Every message gets a time stamp when it's sent. We match the reply using the message number, then subtract the two times. The broker's limit is 30 milliseconds, and it stayed far below that."
+
+## Slide 21 · Why QNX (7:00–7:20) · P3
+
+**P3:** "We compared QNX with two other real-time systems, FreeRTOS and µC/OS-II. QNX fits our project best for three reasons. One: each program is protected, so if the broker crashes, it can't damage the alarm. Two: priority inheritance is built in, for locks and for messages. Three: it has tools like the system trace you just saw, to prove what happened."
+
+## Slide 22 · Closing (7:20–7:40) · P4 + all
+
+**P4:** "To sum up: a flood alarm must be on time, every time. We showed two real problems, fixed both, and proved it with measurements. These numbers are what we measured on our test setup. They're not a mathematical guarantee for real hardware."
 
 **All four:** "Thank you!"
 
-[Stop the recording. Slide 23 (appendix: the full architecture diagram) is for Q&A only.]
+[Stop recording. Slide 23 is a backup diagram for questions.]
 
 ---
 
-## Cue cards: each person's turns
+## Words to avoid, and what to say instead
 
-- **P1 · Lee Mei Shuet**
-  - Slide 1: introduce yourself.
-  - Slides 2–5: problem, real-time needs, architecture.
-  - Slide 6: actuator CRITICAL line (top right).
-  - Slide 9, clip 2: CP-B baseline (240/240 samples raced over the whole run, E_REPLAY).
-  - Slide 11, clip 3: CP-B resolution (0 races).
-- **P2 · Wong Jia Hui** (also presses the keys)
-  - Slide 1: introduce yourself.
-  - Slides 7–8: CP-A setup.
-  - Slide 9, clip 1: CP-A baseline (48/48 misses).
-  - Slide 10: section intro.
-  - Slide 11, clips 1–2: PI only (about 40 ms), resolution (0 misses).
-  - Slide 13, clip 2: stall_sampler.
-  - Slides 16, 17, 19: Ti/Ci/Di/Pi table, CP-A results, profiler evidence.
-- **P3 · Loh Su Ting**
-  - Slide 1: introduce yourself.
+| Instead of… | Say… |
+|---|---|
+| PTHREAD_PRIO_NONE / PTHREAD_PRIO_INHERIT | "no fix" / "fix one: priority inheritance" |
+| mutex | "lock" |
+| critical section | "the time the lock is held" |
+| actuator | "the alarm" (pump, siren, gate) |
+| sampler / fusion / uplink | "the sensor job" / "the decision job" / "the sending job" |
+| IPC broker | "the security broker", which checks every message |
+| WCET, schedulability | "a guarantee" / "proof that every deadline is met" |
+| E_REPLAY | "an old message sent again" |
+
+## Cue cards
+
+- **P1:**
+  - Slide 1: intro.
+  - Slides 2–5: why we built it, the four jobs, the three programs.
+  - Slide 6, first part: the flash flood, CRITICAL in 0.04 ms.
+  - Slide 9, clip 2: race condition, "reading while writing", 240 of 240.
+  - Slide 11, clip 3: zero races.
+- **P2** (also presses the keys):
+  - Slide 1: intro.
+  - Slides 7–8: ambulance behind a lorry.
+  - Slide 9, clip 1: about 90 ms, 48 of 48 late.
+  - Slides 10–11: fix one (40 ms), fix two (0.02 ms, zero misses).
+  - Slide 13, clip 2: the watchdog freeze.
+  - Slides 16, 17, 19: the timing plan, 360 tries, the flight-recorder proof.
+- **P3:**
+  - Slide 1: intro.
   - Slide 12: section intro.
-  - Slide 13, clips 1 and 3: bad_msg 8/8, kill_broker.
-  - Slides 20–21: broker timing, RTOS comparison.
-- **P4 · Christ Ting Shin Ling**
-  - Slide 1: introduce yourself, the system and the SDGs.
-  - Slide 6: second half, the dashboard.
-  - Slides 14, 15, 18: fault table, section intro, CP-B results.
+  - Slide 13, clips 1 and 3: eight bad messages, the broker killed and restarted.
+  - Slides 20–21: broker timing, why QNX.
+- **P4:**
+  - Slide 1: intro, flood warning on QNX.
+  - Slide 6, second part: the dashboard only shows information.
+  - Slides 14–15: six tests passed, one honest issue.
+  - Slide 18: 1,800 readings, zero races.
   - Slide 22: closing.

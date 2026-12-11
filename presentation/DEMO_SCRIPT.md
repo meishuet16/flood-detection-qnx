@@ -73,12 +73,12 @@
 5. Left, at the end: `STALE DATA LINK`.
 
 **Slide 9 · `baseline_cpa` (2×) → `2` `baseline_cpb` (2×)**
-- CP-A, top right: `mutex_protocol=PTHREAD_PRIO_NONE`, then each `ACTUATOR … latency_ms=87–99`. Bottom right: `deadline_misses=48`.
+- CP-A: bottom right `RUN mode=baseline` (0–4 s), meaning no fix. Top right: from about 6 s, each `ACTUATOR … latency_ms≈77–97`. At about **28 s** the top right shows the summary `ACTUATOR_SUMMARY … deadline_misses=48` and `CPA_TEST_SUMMARY trials=48`, so **pause there**. At 2×, halve these times. The `PTHREAD_PRIO_NONE` line is not visible in this recording, so don't point at it.
 - CP-B, bottom right: `SAMPLER_SUMMARY samples=240` and `RACE_DETECTED count=240` (every sample over the whole ~24 s process, not just the 10 s window), `replayed=120 out_of_order=120`, and the broker's `code5=120` (E_REPLAY).
 - CP-B, left: `rejected=` keeps rising.
 
 **Slide 11 · `pi_only_cpa` (4×) → `2` `resolution_cpa` (2×) → `3` `resolution_cpb` (4×)**
-- PI only: `PTHREAD_PRIO_INHERIT`, `latency_ms≈40`, `deadline_misses=47`.
+- PI only: bottom right `RUN mode=pi_only`; top right `latency_ms≈40`; the summary at the end shows `deadline_misses=47`. The `PTHREAD_PRIO_INHERIT` line is not visible in this recording.
 - Resolution: `latency_ms≈0.01–0.03`, `deadline_misses=0`.
 - CP-B: `RACE_DETECTED count=0`, `replayed=0`, `STATE seq=169 risk=1`, `seq=337 risk=2`, and the dashboard's `reject codes: none`.
 
