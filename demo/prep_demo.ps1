@@ -5,7 +5,7 @@
 #
 # It: starts the VM headless, finds its host-only IP, builds `make all` with the
 # private demo tokens, copies binaries + LF scripts + token env to the VM, then
-# opens the Dashboard window and a QNX ssh window (use -NoWindows to skip).
+# opens one 3-pane Windows Terminal: Dashboard | Internal Logs | Experiment Runner (-NoWindows skips).
 param(
     [string]$VmName   = 'vbox-qnx800-x86_64',   # demo laptop VM is 'floodqnx'
     [string]$VmIp     = '',                      # auto-detected when empty
@@ -60,7 +60,7 @@ function Write-Lf($from, $to) {
     [IO.File]::WriteAllText($to, $s, [Text.Encoding]::ASCII)
 }
 Get-ChildItem "$repo\scripts\*.sh" | ForEach-Object { Write-Lf $_.FullName "$st\scripts\$($_.Name)" }
-foreach ($f in 'demo.sh', 'campaign.sh', 'trace_capture.sh') { Write-Lf "$repo\demo\$f" "$st\$f" }
+foreach ($f in 'demo.sh', 'campaign.sh', 'trace_capture.sh', 'follow_logs.sh') { Write-Lf "$repo\demo\$f" "$st\$f" }
 Write-Lf (Join-Path $tokDir 'p3-demo-tokens.local.env') "$st\tokens.env"
 
 # --- 4. copy to VM ---------------------------------------------------------------
@@ -69,7 +69,7 @@ Write-Host '[4/5] Copying to VM...'
 ssh @ssh root@$ip 'rm -rf /tmp/flood-demo/logs; mkdir -p /tmp/flood-demo/build/common-v1 /tmp/flood-demo/scripts /tmp/flood-demo/logs'
 scp @ssh "$repo\build\common-v1\sensor_node" "$repo\build\common-v1\ipc_security_broker" "$repo\build\common-v1\telemetry_genai_client" "root@${ip}:/tmp/flood-demo/build/common-v1/"
 scp @ssh "$st\scripts\*" "root@${ip}:/tmp/flood-demo/scripts/"
-scp @ssh "$st\demo.sh" "$st\campaign.sh" "$st\trace_capture.sh" "root@${ip}:/tmp/flood-demo/"
+scp @ssh "$st\demo.sh" "$st\campaign.sh" "$st\trace_capture.sh" "$st\follow_logs.sh" "root@${ip}:/tmp/flood-demo/"
 scp @ssh "$st\tokens.env" "root@${ip}:/tmp/p3-demo-tokens.local.env"
 ssh @ssh root@$ip 'chmod +x /tmp/flood-demo/build/common-v1/*; chmod 600 /tmp/p3-demo-tokens.local.env'
 Remove-Item "$st\tokens.env"
@@ -78,11 +78,8 @@ Remove-Item "$st\tokens.env"
 Write-Host '[5/5] VM check:'
 ssh @ssh root@$ip 'uname -a; pidin info | head -4; df -h /tmp | tail -1'
 if (-not $NoWindows) {
-    Start-Process powershell -ArgumentList '-NoExit', '-Command',
-        "Set-Location '$repo'; `$Host.UI.RawUI.WindowTitle='Dashboard'; python host/dashboard.py --bind=0.0.0.0 --port=5005 --silence-timeout=3"
-    Start-Process powershell -ArgumentList '-NoExit', '-Command',
-        "`$Host.UI.RawUI.WindowTitle='QNX'; ssh -o MACs=hmac-sha2-256 root@$ip"
+    & (Join-Path $PSScriptRoot 'open_layout.ps1') -Ip $ip
 }
 Write-Host "`nREADY. VM = root@$ip."
-if (-not $NoWindows) { Write-Host 'Dashboard + QNX windows opened (put QNX left, Dashboard right).' }
-Write-Host "First command in the QNX window:  sh /tmp/flood-demo/demo.sh resolution flash 5"
+if (-not $NoWindows) { Write-Host 'Windows Terminal opened: Dashboard (left) | Internal Logs (top right) | Experiment Runner (bottom right).' }
+Write-Host "First command in the Experiment Runner window:  sh /tmp/flood-demo/demo.sh resolution flash 5"

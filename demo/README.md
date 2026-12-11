@@ -5,19 +5,24 @@
 
 ---
 
-## 0. 画面布局（录之前先摆好）
+## 0. 画面布局：三格终端（Windows Terminal 一个窗口）
+
+> **最终录制脚本（逐页台词 + 什么时候切 demo）：[`presentation/DEMO_SCRIPT.md`](../presentation/DEMO_SCRIPT.md)**。
+> Demo 已经真实录屏好，放在 slides 第 6、9、11、13 页。下面的现场操作是备用（老师要看 live 时用）。
 
 ```
 ┌──────────────────────────────┬──────────────────────────────┐
-│  左：QNX 终端 (ssh)            │  右：Dashboard (PowerShell)   │
-│  打 demo.sh 命令               │  python host/dashboard.py     │
-│  看 sensor/broker/telemetry   │  每秒一包 UDP 数据              │
-├──────────────────────────────┴──────────────────────────────┤
-│  （录制软件的四个人摄像头小窗放右下角 / 会议画廊）                  │
-└─────────────────────────────────────────────────────────────┘
+│                              │  右上：Internal Logs (QNX)    │
+│  左：Dashboard               │  follow_logs.sh 自动跟最新 run │
+│  python host/dashboard.py    │  THREAD_START / ACTUATOR /    │
+│  每秒一包 UDP 数据             │  RACE_DETECTED / HB_MISS      │
+│                              ├──────────────────────────────┤
+│                              │  右下：Experiment Runner (QNX)│
+│                              │  打 demo.sh 命令               │
+└──────────────────────────────┴──────────────────────────────┘
 ```
-- 两个窗口都用 **Windows Terminal / PowerShell**，字体放大到 16–18（Ctrl + 滚轮）。
-- 讲 slides 的时候切到 PPT，演示时切回这两个窗口。
+- `demo\prep_demo.ps1` 最后会自动开这个三格窗口（或单独跑 `demo\open_layout.ps1`）。
+- 用 Zoom / Meet 录：分享整个屏幕 + 四个人开摄像头。
 
 ---
 
