@@ -138,6 +138,8 @@ Once the executable has been built and deployed to the QNX target, run:
 ./sensor_node --mode=resolution --duration=60 --seed=42 --scenario=flood_rise --log=/tmp/p1-resolution
 ```
 
+**Demo and formal experiments:** [`demo/README.md`](demo/README.md) has the one-click preparation script (`demo/prep_demo.ps1`, rerun after every restart), the video recording script and the dashboard walkthrough. The formal L4 results (CP-A 3 × 3, CP-B 2 × 3, fault injection) are in [`demo/results/FORMAL_RESULTS.md`](demo/results/FORMAL_RESULTS.md).
+
 The complete production QNX build has passed with `make all`. The [setup guide](docs/SETUP.md) records the verified machine and run procedure; the external handoff package contains raw QNX logs, Dashboard evidence and analysis results.
 
 ## 8. Repository and team workflow
