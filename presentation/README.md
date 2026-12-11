@@ -2,7 +2,7 @@
 
 `flood-slides.html` is the 23-slide deck for the 6–8 min presentation and demo video. Open it in Chrome or Edge by double-clicking. Images are in `assets/` and the demo screen recordings are in `demo-videos/` (WebM). An internet connection is needed only for the IBM Plex fonts.
 
-**Narration script and cut points:** [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
+**Live:** https://meishuet16.github.io/flood-detection-qnx/ · **Who says what:** [`SPEAKER_SCRIPT.md`](SPEAKER_SCRIPT.md) · **Demo setup and cut points:** [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
 
 | Key | Action |
 |---|---|
