@@ -499,8 +499,10 @@ def create_plots(output_dir: Path, summaries: list[dict[str, Any]]) -> bool:
         labels = [mode for mode in ("baseline", "pi_only", "resolution")
                   if mode in by_mode and by_mode[mode]]
         fig, axis = plt.subplots(figsize=(8, 5))
-        axis.boxplot([by_mode[mode] for mode in labels], labels=labels,
+        # Matplotlib 3.9 renamed boxplot(labels=) to tick_labels=; 3.10+ removed it.
+        axis.boxplot([by_mode[mode] for mode in labels],
                      showmeans=True, showfliers=True)
+        axis.set_xticks(range(1, len(labels) + 1), labels)
         axis.axhline(20.0, color="red", linestyle="--", linewidth=1,
                      label="20 ms deadline")
         latency_name = "trigger-to-output" if name == "CP-A" else "sample-to-output"
