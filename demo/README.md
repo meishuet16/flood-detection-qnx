@@ -147,7 +147,7 @@ log 在 VM 的 `/tmp/flood-demo/logs/<时间>_<mode>_<scenario>_r1/`。
 |---|---|---|---|
 | 6 正常 | `sh /tmp/flood-demo/demo.sh resolution flash 5` | `THREAD_START … priority=20/28/15/30/24`；`ACTUATOR risk=CRITICAL … seq=12 latency_ms≈0.04` | `risk=CRITICAL`、`** ANOMALY **` |
 | 9 CP-A 问题 | `sh /tmp/flood-demo/demo.sh baseline cpa_controlled 10` | `mutex_protocol=PTHREAD_PRIO_NONE`；`ACTUATOR … latency_ms=87–99`；`deadline_misses=48` | |
-| 9 CP-B 问题 | `sh /tmp/flood-demo/demo.sh baseline flood_rise 10` | `RACE_DETECTED count=240`；`replayed=120 out_of_order=120`；broker `code5=120` | `rejected=` 一直涨、`reject codes: E_REPLAY:…` |
+| 9 CP-B 问题 | `sh /tmp/flood-demo/demo.sh baseline flood_rise 10` | `RACE_DETECTED count=240`（整个 process 的 240 个 sample，含 warm-up 和收尾，约 24 秒，不只 10 秒）；`replayed=120 out_of_order=120`；broker `code5=120` | `rejected=` 一直涨、`reject codes: E_REPLAY:…` |
 | 11 PI only | `sh /tmp/flood-demo/demo.sh pi_only cpa_controlled 10` | `PTHREAD_PRIO_INHERIT`；`latency_ms≈40`；还是 miss | |
 | 11 修好 CP-A | `sh /tmp/flood-demo/demo.sh resolution cpa_controlled 10` | `latency_ms≈0.01–0.03`；`deadline_misses=0` | |
 | 11 修好 CP-B | `sh /tmp/flood-demo/demo.sh resolution flood_rise 20` | `RACE_DETECTED count=0`；`replayed=0`；`STATE seq=169 risk=1`、`seq=337 risk=2` | NORMAL → ADVISORY → WARNING、`reject codes: none` |

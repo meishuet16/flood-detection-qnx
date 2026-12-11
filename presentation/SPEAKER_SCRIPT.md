@@ -26,7 +26,7 @@
 **P4:** "And I'm Christ Ting Shin Ling, responsible for telemetry, fault injection and the test evidence. This is our Smart Flood Detection System on QNX Neutrino, supporting SDG 11 and SDG 13."
 
 ## Slide 2 · Why we built this (0:25–0:50) · P1
-**P1:** "Floods are Malaysia's most frequent natural disaster — this photo is Pendang, Kedah, in September 2024. Three things make flood warning hard: water rises fast, networks often fail during a flood, and many sensors update at the same time. So our goal is a QNX detector whose local safety path stays predictable, even when monitoring is slow or offline."
+**P1:** "Floods are Malaysia's most frequent natural disaster — this photo is Pendang, Kedah, in September 2024. Our application is adapted from Flood Tracker by Al Amin and colleagues, 2026 — a published multi-sensor IoT flood-monitoring system — which we rebuilt as a real-time QNX software-in-the-loop system. Three things make flood warning hard: water rises fast, networks often fail during a flood, and many sensors update at the same time. So our goal is a QNX detector whose local safety path stays predictable, even when monitoring is slow or offline."
 
 ## Slide 3 · Why real-time control (0:50–1:05) · P1
 **P1:** "That gives four real-time needs. Sense: readings arrive concurrently. Decide: the risk level must come from one coherent snapshot. Act: the local alarm cannot wait for the network. Report: monitoring must stay secure without delaying safety."
@@ -41,7 +41,7 @@
 ## Slide 6 · DEMO: normal run (1:40–2:00) · P1 → P4
 [On screen, a real Windows Terminal: left Dashboard, top right Internal Logs, bottom right Experiment Runner.]
 
-**P1:** "Bottom right, we run a flash-flood scenario on the QNX VM. Top right are the internal logs: each thread starts with its designed priority — actuator 30, fusion 28, sampler 20. At sample 12 the water reaches CRITICAL, and the actuator turns on the pump, the red siren and closes the gate in about 0.04 milliseconds — far below the 20 millisecond deadline."
+**P1:** "Bottom right, we run a flash-flood scenario on the QNX VM. Top right are the internal logs: each thread starts with its designed priority — actuator 30, fusion 28, sampler 20. At sample 12 the water reaches CRITICAL, and the actuator turns on the pump, the red siren and closes the gate — in this run, in about 0.04 milliseconds, far below the 20 millisecond deadline. The formal numbers come later, on slide 17."
 
 **P4:** "On the left is the dashboard. It receives one UDP packet per second: risk level, water level, and the broker's accepted and rejected counts. When the run ends it reports a stale link. The dashboard only displays — the alarm never depends on it."
 
@@ -59,7 +59,7 @@
 
 [P2 presses `2` for clip 2, CP-B baseline, at 2×.]
 
-**P1:** "Our second problem, CP-B. In baseline the sampler writes the water level and the rainfall without a lock, so fusion reads a half-updated record. The log shows 240 races in only 10 seconds. Old records are also re-sent, and the broker rejects them as E_REPLAY — you can see the rejected count rising on the dashboard."
+**P1:** "Our second problem, CP-B. In baseline the sampler writes the water level and the rainfall without a lock, so fusion reads a half-updated record. Over the whole demo process — 240 samples, including warm-up and shutdown — every single sample is a race: 240 out of 240. Old records are also re-sent, and the broker rejects them as E_REPLAY — you can see the rejected count rising on the dashboard."
 
 ## Slide 10 · Section 03: Resolution run (3:05–3:10) · P2
 **P2:** "Now the same experiments with our fixes turned on."
@@ -100,7 +100,7 @@
 **P4:** "Now the timing analysis, using the formal runs."
 
 ## Slide 16 · Ti, Ci, Di, Pi (5:10–5:30) · P2
-**P2:** "This table lists our seven tasks with their period, CPU budget, deadline and priority. Total utilisation is 17.4 percent, well under the rate-monotonic bound of 69 percent. Response time is the task's own budget, plus blocking, plus interference from higher-priority tasks — and blocking is exactly what CP-A attacks."
+**P2:** "This table lists our seven tasks with their period, CPU budget, deadline and priority. Total utilisation is 17.4 percent. That is only a utilisation reference, not a schedulability proof — with blocking, schedulability has to come from response-time analysis and measurement. Response time is the task's own budget, plus blocking, plus interference from higher-priority tasks — and blocking is exactly what CP-A attacks."
 
 ## Slide 17 · CP-A results (5:30–5:55) · P2
 **P2:** "Over three 60-second runs per mode — 360 trials each — baseline averaged 92.6 milliseconds and missed all 360 deadlines. PI-only averaged 40.1 milliseconds and still missed all 360. Resolution averaged 12 microseconds with zero misses. So we need both fixes together."
@@ -118,7 +118,7 @@
 **P3:** "We compared QNX with FreeRTOS and µC/OS-II. QNX was the best fit for this system because of three things: separate memory-protected processes, so a broker crash cannot corrupt the sensor node; message passing with priority inheritance; and System Profiler traces we can use as evidence."
 
 ## Slide 22 · Closing (7:25–7:45) · P4 + all
-**P4:** "To conclude: determinism is a system property. Our system is concurrent, coherent, local and verifiable. All timing numbers are the maximum observed under our declared load — not a proven worst-case execution time."
+**P4:** "To conclude: determinism is a system property. Our system is concurrent, coherent, local and verifiable. Our timing results are observed statistics — mean, percentiles and maximum — under our declared load. None of them is a proven worst-case execution time."
 
 **All four:** "Thank you!"
 
@@ -132,7 +132,7 @@
   - Slide 1: introduce yourself.
   - Slides 2–5: problem, real-time needs, architecture.
   - Slide 6: actuator CRITICAL line (top right).
-  - Slide 9, clip 2: CP-B baseline (240 races, E_REPLAY).
+  - Slide 9, clip 2: CP-B baseline (240/240 samples raced over the whole run, E_REPLAY).
   - Slide 11, clip 3: CP-B resolution (0 races).
 - **P2 · Wong Jia Hui** (also presses the keys)
   - Slide 1: introduce yourself.

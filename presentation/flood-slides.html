@@ -81,12 +81,13 @@
   .problem .photo{left:1240px}
   .problem .left{width:1000px}
   .pin{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);background:#0f2a4acc;color:#fff;border-radius:999px;padding:14px 30px;font-size:22px;font-weight:600;white-space:nowrap}
-  .reasons{display:grid;gap:18px;margin-top:30px}
-  .reason{display:flex;gap:24px;align-items:center;padding:22px 26px}
+  .reasons{display:grid;gap:14px;margin-top:24px}
+  .reason{display:flex;gap:24px;align-items:center;padding:18px 26px}
   .reason i{font-style:normal;display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;font-size:26px;flex:none}
   .reason:first-child i{background:var(--orange)}
   .reason p{font-size:24px;color:var(--muted);margin-top:4px}
-  .goal{margin-top:22px;background:var(--blue);color:#fff;border-radius:16px;padding:22px 28px}
+  .problem .basedon{margin-top:16px;font-size:21px;line-height:1.45;color:var(--body);border-left:4px solid var(--orange);padding:4px 0 4px 16px}
+  .goal{margin-top:16px;background:var(--blue);color:#fff;border-radius:16px;padding:22px 28px}
   .goal small{display:block;font-size:20px;letter-spacing:.2em;font-weight:700;opacity:.85;margin-bottom:6px}
   .goal p{font-size:28px;font-weight:600;line-height:1.35}
 
@@ -260,7 +261,8 @@
   .demo .tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
   .demo .tab.bad.on{background:var(--orange);border-color:var(--orange)}
   .demo .tab.good.on{background:var(--green);border-color:var(--green)}
-  .vwrap{margin-top:18px;height:812px;display:flex;justify-content:center;align-items:center;background:#000;border:1.5px solid #22364f;border-radius:12px;overflow:hidden}
+  .vwrap{margin-top:18px;height:780px;display:flex;justify-content:center;align-items:center;background:#000;border:1.5px solid #22364f;border-radius:12px;overflow:hidden}
+  .cnote{margin-top:6px;font-size:19px;font-weight:600;color:#ffb36b}
   .vwrap video{height:100%;max-width:100%;display:block;background:#000}
   .pctl{display:flex;align-items:center;gap:14px;margin-top:14px;font-size:19px;color:#9fb7d6}
   .pctl button{background:#13223a;border:1.5px solid #2c4466;color:#fff;border-radius:8px;height:40px;min-width:48px;padding:0 12px;cursor:pointer;font-size:18px}
@@ -313,7 +315,7 @@
 </section>
 
 <!-- 02 PROBLEM -->
-<section class="slide problem" data-title="The problem" data-nofoot style="padding-top:80px">
+<section class="slide problem" data-title="The problem" data-nofoot style="padding-top:44px">
   <div class="photo"><img src="assets/flood_pendang.jpg" alt="Flooded road with a lorry and cars, Pendang, Kedah"><div class="pin">Pendang, Kedah · September 2024</div></div>
   <div class="left">
     <div class="eyebrow o rv" style="--d:0">The problem</div>
@@ -325,7 +327,8 @@
       <div class="reason card rl" style="--d:4"><i>2</i><div><h3>Networks fail during floods</h3><p>Local alarms cannot wait for the cloud or a mobile signal.</p></div></div>
       <div class="reason card rl" style="--d:5"><i>3</i><div><h3>Sensors update at the same time</h3><p>Mixing old and new readings gives the wrong risk level.</p></div></div>
     </div>
-    <div class="goal rv" style="--d:6"><small>OUR GOAL</small><p>A QNX detector whose local safety path stays predictable — even when monitoring is slow or offline.</p></div>
+    <p class="basedon rv" style="--d:6">Adapted from <b>Flood Tracker</b> (Al Amin et al., 2026, IEEE PECCII), a published multi-sensor IoT flood-monitoring application, re-built as a QNX software-in-the-loop system.</p>
+    <div class="goal rv" style="--d:7"><small>OUR GOAL</small><p>A QNX detector whose local safety path stays predictable — even when monitoring is slow or offline.</p></div>
   </div>
 </section>
 
@@ -450,6 +453,7 @@
     <button class="sp on" data-sp="1">1×</button><button class="sp" data-sp="2">2×</button><button class="sp" data-sp="4">4×</button>
     <div class="track"><b></b></div><span class="clock">0.0 / 0.0 s</span></div>
   <div class="pctl src" style="margin-top:8px"><span class="srcline"></span></div>
+  <div class="cnote" style="display:none"></div>
 </section>
 
 
@@ -531,6 +535,7 @@
     <button class="sp on" data-sp="1">1×</button><button class="sp" data-sp="2">2×</button><button class="sp" data-sp="4">4×</button>
     <div class="track"><b></b></div><span class="clock">0.0 / 0.0 s</span></div>
   <div class="pctl src" style="margin-top:8px"><span class="srcline"></span></div>
+  <div class="cnote" style="display:none"></div>
 </section>
 
 
@@ -558,6 +563,7 @@
     <button class="sp on" data-sp="1">1×</button><button class="sp" data-sp="2">2×</button><button class="sp" data-sp="4">4×</button>
     <div class="track"><b></b></div><span class="clock">0.0 / 0.0 s</span></div>
   <div class="pctl src" style="margin-top:8px"><span class="srcline"></span></div>
+  <div class="cnote" style="display:none"></div>
 </section>
 
 
@@ -585,6 +591,7 @@
     <button class="sp on" data-sp="1">1×</button><button class="sp" data-sp="2">2×</button><button class="sp" data-sp="4">4×</button>
     <div class="track"><b></b></div><span class="clock">0.0 / 0.0 s</span></div>
   <div class="pctl src" style="margin-top:8px"><span class="srcline"></span></div>
+  <div class="cnote" style="display:none"></div>
 </section>
 
 
@@ -648,11 +655,11 @@
       </table>
     </div>
     <div style="display:grid;gap:22px;align-content:start">
-      <div class="card rv" style="--d:3;padding:26px 28px"><div class="k small">Periodic utilisation</div><div class="num" style="font-size:72px"><span data-count="17.4" data-dec="1">17.4</span><u>%</u></div><p class="small">well below the single-core RM bound of 69%</p></div>
+      <div class="card rv" style="--d:3;padding:26px 28px"><div class="k small">Periodic utilisation</div><div class="num" style="font-size:72px"><span data-count="17.4" data-dec="1">17.4</span><u>%</u></div><p class="small">a utilisation reference only, not a schedulability proof; blocking is checked by response-time analysis and measurement</p></div>
       <div class="card rv" style="--d:4;padding:26px 28px"><div class="small">Response-time analysis</div><p class="mono" style="font-size:26px;color:var(--navy);margin-top:10px">R<sub>i</sub> = C<sub>i</sub> + B<sub>i</sub> + Σ ⌈R<sub>i</sub>/T<sub>j</sub>⌉·C<sub>j</sub></p><p class="small" style="margin-top:10px">B<sub>i</sub> (blocking) is exactly what CP-A attacks.</p></div>
     </div>
   </div>
-  <p class="note rv" style="--d:5">Deadlines are design requirements. We report the maximum observed under the declared load — not a proven WCET.</p>
+  <p class="note rv" style="--d:5">Deadlines are design requirements. We report observed statistics (mean, P95/P99, maximum) under the declared load. None of them is a proven WCET.</p>
 </section>
 
 <!-- 13 CP-A RESULTS -->
@@ -823,6 +830,8 @@
   const CLIPCMD={normal_flash:'resolution flash 5',baseline_cpa:'baseline cpa_controlled 10',baseline_cpb:'baseline flood_rise 10',
     pi_only_cpa:'pi_only cpa_controlled 10',resolution_cpa:'resolution cpa_controlled 10',resolution_cpb:'resolution flood_rise 20',
     fault_bad_msg:'resolution bad_msg 8',fault_stall:'resolution stall_sampler 8',fault_kill_broker:'resolution kill_broker 30'};
+  const CLIPNOTE={normal_flash:'Latency shown is from this single demo run; the formal results are on slide 17.',
+    baseline_cpb:'Counts cover the whole demo process (240 samples, about 24 s including warm-up and shutdown), not only the 10 s measured window.'};
   function Player(sec){
     const v=sec.querySelector('video'),bar=sec.querySelector('.track b'),clock=sec.querySelector('.clock'),pp=sec.querySelector('.pp'),src=sec.querySelector('.srcline');
     let speed=1;
@@ -831,7 +840,8 @@
     const api={
       load(id){sec.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.clip===id));
         v.src=`demo-videos/${id}.webm`;v.playbackRate=speed;
-        src.textContent=`Screen recording, Windows Terminal: Dashboard | Internal Logs | Experiment Runner · sh /tmp/flood-demo/demo.sh ${CLIPCMD[id]||''} · QNX 8.0 VM (1 vCPU, 1 GB), 2026-12-11`},
+        src.textContent=`Screen recording, Windows Terminal: Dashboard | Internal Logs | Experiment Runner · sh /tmp/flood-demo/demo.sh ${CLIPCMD[id]||''} · QNX 8.0 VM (1 vCPU, 1 GB), 2026-12-11`;
+        const n=sec.querySelector('.cnote');n.textContent=CLIPNOTE[id]?'Note: '+CLIPNOTE[id]:'';n.style.display=CLIPNOTE[id]?'':'none'},
       play(){v.playbackRate=speed;v.play().catch(()=>{})},pause(){v.pause()},toggle(){v.paused?api.play():api.pause()},
       restart(){v.currentTime=0;api.play()},seek(f){if(v.duration)v.currentTime=f*v.duration},
       end(){v.addEventListener('loadedmetadata',()=>{v.currentTime=Math.max(0,v.duration-6)},{once:true})},

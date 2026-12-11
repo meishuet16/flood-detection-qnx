@@ -127,7 +127,7 @@ The formal runs were done on 11 Dec 2026 on QNX SDP 8.0, in an x86_64 VirtualBox
 
 One honest finding: in `stall_sampler` the watchdog's execution time reached **1.161 ms**, slightly over its 1 ms budget.
 
-> All timing values are the **maximum observed under the declared load** on a virtual target. They are not proven worst-case execution times.
+> All timing values are **observed statistics** (mean, percentiles, maximum) under the declared load on a virtual target. None of them is a proven worst-case execution time.
 
 ## 6. Real-time task design
 
@@ -141,7 +141,7 @@ One honest finding: in `stall_sampler` the watchdog's execution time reached **1
 | Broker | event-driven | 3 ms | 30 ms | 25 |
 | Telemetry | 1 s | 50 ms | 500 ms | 10 |
 
-- Total utilisation is about 17.4 %, well below the rate-monotonic (Liu & Layland) bound.
+- Total utilisation is about 17.4 %. This is a utilisation reference only, not a schedulability proof: with blocking, schedulability comes from response-time analysis and the measurements in §5.
 - The budgets are design values. The measured maxima are compared against them in [`FORMAL_RESULTS.md`](demo/results/FORMAL_RESULTS.md), Table 4.3.
 
 ## 7. Quick start
