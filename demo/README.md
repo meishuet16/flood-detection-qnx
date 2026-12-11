@@ -191,22 +191,27 @@ traces\wide_20261211\resolution\cpa_resolution_wide.kev
 | **8** | **cpa_test trigger（要锁的高优先级线程）** | **29** |
 | **9** | **cpa_hog（中优先级干扰）** | **22** |
 
-**步骤：**
-1. VS Code → `File > Open Folder` → repo 根目录（`.kev` 在 `traces\wide_20261211\`）
-2. `Ctrl+Shift+P` → 输入 **`QNX: Open Kev File`** → 选 `cpa_baseline_wide.kev`（或在 Explorer 里右键 `.kev` 打开；实在不行先 `QNX: Open System Profiler View` 再打开文件）。
-3. Timeline 里 filter 只留 `sensor_node` 进程，放大到一个 500 ms trial：
-   - **截图①（baseline）**：tid 8（29）进入 **MUTEX**（被锁卡住）→ 接着 tid 9（hog 22）长时间 RUNNING → tid 5（uplink）一直 **priority 15**。
-4. 打开 `cpa_pi_only_wide.kev`，同样位置：
-   - **截图②（pi_only）**：tid 8 进 MUTEX 后，tid 5（uplink）以 **priority 29** RUNNING（继承来的），hog（tid 9）只能 READY。
-5. （可选）`cpa_resolution_wide.kev`：tid 8 几乎不进 MUTEX。
-6. 截图放 report **Appendix C**；video 里 P2 段直接在 VS Code 展示。
+**步骤（2026-12-11 在 VS Code QNX Toolkit 1.2.0 实测可用）：**
+1. VS Code 打开 repo 根目录，在 Explorer 里直接点 `.kev` 文件，会用 **QNX Kernel Event Trace** 编辑器打开（上面 Timeline、下面事件表）。打不开就右键 tab → *Reopen Editor With…* → *QNX Kernel Event Trace*。弹出 "Select artifact type of project to build" 按 **Esc**。
+2. 打开 **`cpa_pi_only_wide.kev`**，左边 **Owner Filters** 的 Filter 输入 `sensor_node`，全部取消勾选，只勾 **`sensor_node (7553051) - Thread 5 (5)`** 和 **`Thread 8 (8)`**。
+3. 下面事件表的 Filter 输入 **`29`**（注意：Filter 是按单词分开匹配的，输入 `tid 5 priority 29` 会把所有 priority 29 的行都显示出来，所以要配合 Owner Filters）。
+4. 拖滚动条到 Time ≈ **1,014,85x,xxx ns**（Event 21526 附近），会看到：
+   - `21526  Thread 5  READY    … tid 5 priority 29`
+   - `21527  Thread 8  MUTEX    … tid 8 priority 29`
+   - `21528  Thread 5  RUNNING  … tid 5 priority 29`
+   
+   点 21528 让左下 Details 显示，**截图①**。同样的模式在 ≈1.5198 s 再出现一次（Event 27344–27346）。
+5. 切到 **`cpa_baseline_wide.kev`**（上面和下面两个 tab 都切），Owner Filters 只勾 **`sensor_node (7479323)`** 的 Thread 5 和 Thread 8，Filter 输入 `29`：**只有 Thread 8，没有 Thread 5**。**截图②**。
+6. （可选）`cpa_resolution_wide.kev`：tid 8 几乎不进 MUTEX。
+7. 截图放 report **Appendix C**；video 里 P2 段直接在 VS Code 展示同样画面。
 
-**文字证据（我已经用 QNX 的 `traceprinter` 解码验证过）：** `demo\results\PRIORITY_INHERITANCE_EVIDENCE.txt`
-- pi_only：uplink (tid 5) 平时 15，持锁时被提升到 **29（27 次）/ 30（3 次）**
-- baseline：uplink 从来没超过 15
+已截好的图：`demo\results\profiler\pi_only_boost_1.015s.png`、`pi_only_boost_1.520s.png`、`baseline_no_boost.png`。
+
+**文字证据（`traceprinter` 解码）：** `demo\results\PRIORITY_INHERITANCE_EVIDENCE.txt`
+- pi_only：uplink (tid 5) 平时 15，持锁时以 **29** 运行（54 个 priority-29 事件）
+- baseline：uplink **从未以高于 15 的优先级运行**（7,279 个 priority-15 事件；另有 2 个 kernel 内部的 `READY priority 254`，是 procnto clock thread 等 kernel mutex 造成的，下一事件即 `RUNNING priority 15`，与应用 mutex 无关）
 - 关键片段：`THMUTEX tid:8 priority:29` → `THRUNNING tid:5 priority:29`
 
-> ⚠️ 我没办法替你操作 VS Code 图形界面，**录之前自己先打开一次确认画面**。
 
 ---
 

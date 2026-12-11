@@ -15,3 +15,12 @@ t:0xfd50d787 CPU:00 THREAD          :THREADY            pid:7553051 tid:5 priori
 t:0xfd50dfcf CPU:00 THREAD          :THMUTEX            pid:7553051 tid:8 priority:29 policy:1
 t:0xfd50e51f CPU:00 THREAD          :THRUNNING          pid:7553051 tid:5 priority:29 policy:1
 t:0x022f7318 CPU:00 THREAD          :THREADY            pid:7553051 tid:5 priority:29 policy:1
+
+Verification in VS Code QNX Toolkit 1.2.0 System Profiler (11 Dec 2026), screenshots in demo/results/profiler/:
+- pi_only (pid 7553051), Owner Filters = Thread 5 + Thread 8, event filter "29":
+  #21526 1,014,853,820 ns Thread 5 READY prio 29 -> #21527 Thread 8 MUTEX prio 29 -> #21528 Thread 5 RUNNING prio 29
+  #27344 1,519,849,884 ns Thread 5 READY prio 29 -> #27345 Thread 8 MUTEX prio 29 -> #27346 Thread 5 RUNNING prio 29
+- baseline (pid 7479323), same filters: only Thread 8 rows at priority 29.
+Baseline note: tid 5 has 7,279 priority-15 events and never RUNS above 15. Two THREADY events show priority 254:
+procnto's clock thread (pid 1 tid 3, prio 254) briefly waits on a kernel-internal mutex (THMUON_MUTEX) held by tid 5;
+the next tid 5 event is THRUNNING priority 15. This is kernel behaviour, not the application mutex.
