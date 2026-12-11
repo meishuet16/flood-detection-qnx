@@ -249,6 +249,26 @@
   .chip{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:22px 34px;font-size:24px;font-weight:700;letter-spacing:.2em;color:var(--navy);box-shadow:0 10px 30px #0f2a4a14}
   .chip:last-child{background:var(--blue);color:#fff;border-color:var(--blue)}
 
+
+  /* ---------- recorded demo player (3 terminals) ---------- */
+  .demo{padding:56px 72px 40px;background:#0b1422;color:#cfe0f5}
+  .demo .dhead{display:flex;align-items:flex-end;justify-content:space-between;gap:30px}
+  .demo .eyebrow{color:#7fb2ff}
+  .demo h2{color:#fff;font-size:44px;margin-top:8px}
+  .demo .tabs{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  .demo .tab{border:1.5px solid #2c4466;background:#13223a;color:#cfe0f5;border-radius:999px;padding:10px 20px;font-size:19px;font-weight:600;cursor:pointer}
+  .demo .tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .demo .tab.bad.on{background:var(--orange);border-color:var(--orange)}
+  .demo .tab.good.on{background:var(--green);border-color:var(--green)}
+  .vwrap{margin-top:18px;height:812px;display:flex;justify-content:center;align-items:center;background:#000;border:1.5px solid #22364f;border-radius:12px;overflow:hidden}
+  .vwrap video{height:100%;max-width:100%;display:block;background:#000}
+  .pctl{display:flex;align-items:center;gap:14px;margin-top:14px;font-size:19px;color:#9fb7d6}
+  .pctl button{background:#13223a;border:1.5px solid #2c4466;color:#fff;border-radius:8px;height:40px;min-width:48px;padding:0 12px;cursor:pointer;font-size:18px}
+  .pctl button.on{background:var(--blue);border-color:var(--blue)}
+  .pctl .track{flex:1;height:8px;background:#1b2c45;border-radius:4px;position:relative;cursor:pointer}
+  .pctl .track b{position:absolute;left:0;top:0;bottom:0;background:var(--orange);border-radius:4px;width:0}
+  .pctl .clock{font-family:var(--mono);min-width:150px;text-align:right;color:#cfe0f5}
+  .pctl .src{font-size:16px;color:#6d8bb0}
   /* controls */
   .controls{position:fixed;right:18px;bottom:16px;display:flex;gap:8px;z-index:5;opacity:.25;transition:opacity .2s}
   .controls:hover{opacity:1}
@@ -422,6 +442,17 @@
   </div>
 </section>
 
+<!-- DEMO: Demo: normal run -->
+<section class="slide demo" data-title="Demo: normal run" data-nofoot data-clips="normal_flash">
+  <div class="dhead"><div><div class="eyebrow">Section 01 · live demo (recorded)</div><h2>Normal run — flash flood to CRITICAL</h2></div><div class="tabs"><button class="tab good" data-clip="normal_flash">resolution · flash</button></div></div>
+  <div class="vwrap player"><video class="dvid" muted playsinline preload="auto"></video></div>
+  <div class="pctl"><button class="pp" title="Play / pause (P)">❚❚</button><button class="rs" title="Restart (R)">⟲</button>
+    <button class="sp on" data-sp="1">1×</button><button class="sp" data-sp="2">2×</button><button class="sp" data-sp="4">4×</button>
+    <div class="track"><b></b></div><span class="clock">0.0 / 0.0 s</span></div>
+  <div class="pctl src" style="margin-top:8px"><span class="srcline"></span></div>
+</section>
+
+
 <!-- 06 SECTION 02 -->
 <section class="slide section" data-title="Problem run" style="--c:var(--orange);background:#fff8f2">
   <div class="strip"><img src="assets/flood_pendang.jpg" alt=""></div>
@@ -488,9 +519,20 @@
     <span><i style="background:var(--blue)"></i>running</span><span><i style="background:#0b3f91"></i>running at inherited 29</span>
     <span><i style="background:repeating-linear-gradient(135deg,#c9d8ee 0 6px,#e3ebf7 6px 12px)"></i>ready, holding lock</span>
     <span><i style="background:var(--orange)"></i>hog</span><span><i style="background:none;border-left:3px dashed var(--red);border-radius:0;width:12px"></i>20 ms deadline</span><span><i style="background:repeating-linear-gradient(135deg,#f6c9a2 0 6px,#fbe3cf 6px 12px)"></i>blocked on lock</span>
-    <span style="color:var(--muted)">Schematic from flood_cfg.h (lock 40 ms, hog 60 ms, trigger +2 ms) · measured results on slide 13</span>
+    <span style="color:var(--muted)">Schematic from flood_cfg.h (lock 40 ms, hog 60 ms, trigger +2 ms) · measured results on slide 17</span>
   </div>
 </section>
+
+<!-- DEMO: Demo: problem run -->
+<section class="slide demo" data-title="Demo: problem run" data-nofoot data-clips="baseline_cpa baseline_cpb">
+  <div class="dhead"><div><div class="eyebrow">Section 02 · live demo (recorded)</div><h2>Problem run — baseline mode</h2></div><div class="tabs"><button class="tab bad" data-clip="baseline_cpa">CP-A · baseline</button><button class="tab bad" data-clip="baseline_cpb">CP-B · baseline</button></div></div>
+  <div class="vwrap player"><video class="dvid" muted playsinline preload="auto"></video></div>
+  <div class="pctl"><button class="pp" title="Play / pause (P)">❚❚</button><button class="rs" title="Restart (R)">⟲</button>
+    <button class="sp on" data-sp="1">1×</button><button class="sp" data-sp="2">2×</button><button class="sp" data-sp="4">4×</button>
+    <div class="track"><b></b></div><span class="clock">0.0 / 0.0 s</span></div>
+  <div class="pctl src" style="margin-top:8px"><span class="srcline"></span></div>
+</section>
+
 
 <!-- 08 SECTION 03 -->
 <section class="slide section" data-title="Resolution run" style="--c:var(--green);background:#f3fbf7">
@@ -508,6 +550,17 @@
   </div>
 </section>
 
+<!-- DEMO: Demo: resolution run -->
+<section class="slide demo" data-title="Demo: resolution run" data-nofoot data-clips="pi_only_cpa resolution_cpa resolution_cpb">
+  <div class="dhead"><div><div class="eyebrow">Section 03 · live demo (recorded)</div><h2>Resolution run — the fixes on</h2></div><div class="tabs"><button class="tab " data-clip="pi_only_cpa">CP-A · PI only</button><button class="tab good" data-clip="resolution_cpa">CP-A · resolution</button><button class="tab good" data-clip="resolution_cpb">CP-B · resolution</button></div></div>
+  <div class="vwrap player"><video class="dvid" muted playsinline preload="auto"></video></div>
+  <div class="pctl"><button class="pp" title="Play / pause (P)">❚❚</button><button class="rs" title="Restart (R)">⟲</button>
+    <button class="sp on" data-sp="1">1×</button><button class="sp" data-sp="2">2×</button><button class="sp" data-sp="4">4×</button>
+    <div class="track"><b></b></div><span class="clock">0.0 / 0.0 s</span></div>
+  <div class="pctl src" style="margin-top:8px"><span class="srcline"></span></div>
+</section>
+
+
 <!-- 09 SECTION 04 -->
 <section class="slide section" data-title="SIL verification" style="--c:var(--blue)">
   <div class="strip"><img src="assets/flood_pendang.jpg" alt=""></div>
@@ -523,6 +576,17 @@
     </div>
   </div>
 </section>
+
+<!-- DEMO: Demo: fault injection -->
+<section class="slide demo" data-title="Demo: fault injection" data-nofoot data-clips="fault_bad_msg fault_stall fault_kill_broker">
+  <div class="dhead"><div><div class="eyebrow">Section 04 · live demo (recorded)</div><h2>Fault injection — resolution mode</h2></div><div class="tabs"><button class="tab " data-clip="fault_bad_msg">bad_msg</button><button class="tab " data-clip="fault_stall">stall_sampler</button><button class="tab " data-clip="fault_kill_broker">kill_broker</button></div></div>
+  <div class="vwrap player"><video class="dvid" muted playsinline preload="auto"></video></div>
+  <div class="pctl"><button class="pp" title="Play / pause (P)">❚❚</button><button class="rs" title="Restart (R)">⟲</button>
+    <button class="sp on" data-sp="1">1×</button><button class="sp" data-sp="2">2×</button><button class="sp" data-sp="4">4×</button>
+    <div class="track"><b></b></div><span class="clock">0.0 / 0.0 s</span></div>
+  <div class="pctl src" style="margin-top:8px"><span class="srcline"></span></div>
+</section>
+
 
 <!-- 10 FAULT RESULTS -->
 <section class="slide" data-title="Fault injection results" data-wave style="padding-top:90px">
@@ -754,21 +818,51 @@
     const t0=performance.now()+350;el.textContent=fmt(0);
     const tick=t=>{const p=Math.max(0,Math.min((t-t0)/1300,1));el.textContent=fmt(end*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)})}
 
+
+  /* ---------- recorded demo player (screen recordings of the 3-pane terminal) ---------- */
+  const CLIPCMD={normal_flash:'resolution flash 5',baseline_cpa:'baseline cpa_controlled 10',baseline_cpb:'baseline flood_rise 10',
+    pi_only_cpa:'pi_only cpa_controlled 10',resolution_cpa:'resolution cpa_controlled 10',resolution_cpb:'resolution flood_rise 20',
+    fault_bad_msg:'resolution bad_msg 8',fault_stall:'resolution stall_sampler 8',fault_kill_broker:'resolution kill_broker 30'};
+  function Player(sec){
+    const v=sec.querySelector('video'),bar=sec.querySelector('.track b'),clock=sec.querySelector('.clock'),pp=sec.querySelector('.pp'),src=sec.querySelector('.srcline');
+    let speed=1;
+    const ui=()=>{const d=v.duration||0;bar.style.width=(d?v.currentTime/d*100:0)+'%';clock.textContent=`${v.currentTime.toFixed(1)} / ${d.toFixed(1)} s`;pp.textContent=v.paused?'▶':'❚❚'};
+    ['timeupdate','play','pause','loadedmetadata','ended'].forEach(ev=>v.addEventListener(ev,ui));
+    const api={
+      load(id){sec.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.clip===id));
+        v.src=`demo-videos/${id}.webm`;v.playbackRate=speed;
+        src.textContent=`Screen recording, Windows Terminal: Dashboard | Internal Logs | Experiment Runner · sh /tmp/flood-demo/demo.sh ${CLIPCMD[id]||''} · QNX 8.0 VM (1 vCPU, 1 GB), 2026-12-11`},
+      play(){v.playbackRate=speed;v.play().catch(()=>{})},pause(){v.pause()},toggle(){v.paused?api.play():api.pause()},
+      restart(){v.currentTime=0;api.play()},seek(f){if(v.duration)v.currentTime=f*v.duration},
+      end(){v.addEventListener('loadedmetadata',()=>{v.currentTime=Math.max(0,v.duration-6)},{once:true})},
+      speed(x){speed=x;v.playbackRate=x;sec.querySelectorAll('.sp').forEach(b=>b.classList.toggle('on',+b.dataset.sp===x))}};
+    v.addEventListener('loadedmetadata',()=>{v.playbackRate=speed});
+    sec.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{api.load(b.dataset.clip);api.play()});
+    pp.onclick=api.toggle;sec.querySelector('.rs').onclick=api.restart;
+    sec.querySelectorAll('.sp').forEach(b=>b.onclick=()=>api.speed(+b.dataset.sp));
+    sec.querySelector('.track').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();api.seek((e.clientX-r.left)/r.width)};
+    v.onclick=api.toggle;
+    api.load(sec.dataset.clips.split(' ')[0]);return api}
+  slides.forEach(s=>{if(s.classList.contains('demo'))s.player=Player(s)});
   const progress=document.getElementById('progress');let index=0;
   function show(n){index=Math.max(0,Math.min(n,slides.length-1));
     slides.forEach((s,i)=>s.classList.toggle('active',i===index));
     progress.style.width=`${(index+1)/slides.length*100}%`;
     document.title=`Smart Flood Detection — ${slides[index].dataset.title}`;
+    slides.forEach((s,i)=>{if(s.player&&i!==index)s.player.pause()});
+    const pl=slides[index].player;if(pl){if(capture)pl.end();else setTimeout(()=>{if(slides[index].player===pl)pl.play()},700)}
     countUp(slides[index]);try{history.replaceState(null,'',`?slide=${index+1}${capture?'&capture':''}`)}catch(e){}}
   const step=d=>show(index+d);
   document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);
   const fs=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
   document.getElementById('fs').onclick=fs;
-  stage.addEventListener('click',e=>{if(e.target.closest('a,button'))return;step(e.clientX>innerWidth/2?1:-1)});
+  stage.addEventListener('click',e=>{if(e.target.closest('a,button,.player,.pctl,.tabs'))return;step(e.clientX>innerWidth/2?1:-1)});
   addEventListener('keydown',e=>{
     if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();step(1)}
     if(['ArrowLeft','PageUp'].includes(e.key))step(-1);
-    if(e.key==='Home')show(0);if(e.key==='End')show(slides.length-1);if(e.key.toLowerCase()==='f')fs()});
+    if(e.key==='Home')show(0);if(e.key==='End')show(slides.length-1);if(e.key.toLowerCase()==='f')fs();
+    const pl=slides[index].player;if(pl){const k=e.key.toLowerCase();if(k==='p')pl.toggle();if(k==='r')pl.restart();
+      const ids=slides[index].dataset.clips.split(' ');if(/^[1-4]$/.test(e.key)&&ids[+e.key-1]){pl.load(ids[+e.key-1]);pl.play()}}});
   show(Math.max(0,(+qs.get('slide')||1)-1));
 </script>
 </body>
