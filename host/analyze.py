@@ -8,6 +8,7 @@ import csv
 import html
 import json
 import math
+import random
 import statistics
 import sys
 from collections import Counter
@@ -458,6 +459,7 @@ def create_plots(output_dir: Path, summaries: list[dict[str, Any]]) -> bool:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
+        import matplotlib.ticker
     except ImportError:
         matplotlib = None
         plt = None
@@ -499,17 +501,32 @@ def create_plots(output_dir: Path, summaries: list[dict[str, Any]]) -> bool:
         labels = [mode for mode in ("baseline", "pi_only", "resolution")
                   if mode in by_mode and by_mode[mode]]
         fig, axis = plt.subplots(figsize=(8, 5))
+        # Log scale: the modes differ by up to four orders of magnitude, and a
+        # linear 0-20 ms axis flattens the sub-millisecond resolution results.
+        axis.set_yscale("log")
         # Matplotlib 3.9 renamed boxplot(labels=) to tick_labels=; 3.10+ removed it.
         axis.boxplot([by_mode[mode] for mode in labels],
-                     showmeans=True, showfliers=True)
-        axis.set_xticks(range(1, len(labels) + 1), labels)
+                     showmeans=True, showfliers=False, widths=0.45)
+        rng = random.Random(0)
+        for pos, mode in enumerate(labels, start=1):
+            values = by_mode[mode]
+            axis.scatter([pos + rng.uniform(-0.12, 0.12) for _ in values], values,
+                         s=12, alpha=0.45, color="#1a66d9", zorder=3, linewidths=0)
+            mean = statistics.fmean(values)
+            axis.annotate(f"mean {mean:.3g} ms\nmax {max(values):.3g} ms",
+                          (pos + 0.28, mean), fontsize=8, va="center")
+        axis.set_xticks(range(1, len(labels) + 1),
+                        [f"{mode}\n(n={len(by_mode[mode])})" for mode in labels])
+        axis.set_xlim(0.5, len(labels) + 0.9)
         axis.axhline(20.0, color="red", linestyle="--", linewidth=1,
                      label="20 ms deadline")
+        axis.yaxis.set_major_formatter(
+            matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
         latency_name = "trigger-to-output" if name == "CP-A" else "sample-to-output"
-        axis.set_title(f"{name} observed {latency_name} latency")
-        axis.set_ylabel("Latency (ms)")
-        axis.grid(axis="y", alpha=0.25)
-        axis.legend()
+        axis.set_title(f"{name} observed {latency_name} latency (log scale)")
+        axis.set_ylabel("Latency (ms, log scale)")
+        axis.grid(axis="y", which="both", alpha=0.2)
+        axis.legend(loc="upper right")
         fig.tight_layout()
         fig.savefig(output_dir / f"{name.lower()}_latency_boxplot.png", dpi=160)
         plt.close(fig)

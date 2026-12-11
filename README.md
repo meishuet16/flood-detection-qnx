@@ -2,10 +2,13 @@
 
 **SCSE3143-02 Ubiquitous Computing · Universiti Teknologi Malaysia (UTM)**
 
+**▶ Presentation deck (with recorded demos):** https://meishuet16.github.io/flood-detection-qnx/
+
 ![QNX](https://img.shields.io/badge/RTOS-QNX%208.0-blue)
 ![C](https://img.shields.io/badge/Language-C%20%7C%20Python-lightgrey)
 ![SIL](https://img.shields.io/badge/Platform-VirtualBox%20SIL-blue)
-![Status](https://img.shields.io/badge/Status-L3%20verified%20%7C%20L4%20pending-blue)
+![Status](https://img.shields.io/badge/Status-L4%20formal%20runs%20complete-brightgreen)
+[![Slides](https://img.shields.io/badge/Slides-live%20deck-orange)](https://meishuet16.github.io/flood-detection-qnx/)
 
 ## 1. What is this project?
 
@@ -44,12 +47,12 @@ The local alarm path is designed to continue operating even if the broker or das
 
 | Member | Module | Main responsibility |
 | --- | --- | --- |
-| P1 | Sensor node | Simulated sensors, timer, filtering, ring buffer, uplink and race-condition experiment |
-| P2 | Actuator and watchdog | Safety responses, shared alarm state and priority-inversion experiment |
-| P3 | IPC security broker | Shared contracts, native QNX messaging, CRC, token and access checks |
-| P4 | Telemetry and fault injection | Host dashboard, stress tests, timing analysis and experiment coordination |
+| P1 · Lee Mei Shuet | Sensor node | Simulated sensors, timer, filtering, ring buffer, uplink and race-condition experiment |
+| P2 · Wong Jia Hui | Actuator and watchdog | Safety responses, shared alarm state and priority-inversion experiment |
+| P3 · Loh Su Ting | IPC security broker | Shared contracts, native QNX messaging, CRC, token and access checks |
+| P4 · Christ Ting Shin Ling | Telemetry and fault injection | Host dashboard, stress tests, timing analysis and experiment coordination |
 
-The planned system uses three separate QNX processes: `sensor_node`, `ipc_security_broker` and `telemetry_genai_client`. The actuator and watchdog run as threads inside the sensor node.
+The system uses three separate QNX processes: `sensor_node`, `ipc_security_broker` and `telemetry_genai_client`. The actuator and watchdog run as threads inside the sensor node.
 
 ## 4. What we are investigating
 
@@ -98,26 +101,39 @@ These are group design budgets, not measured or proven worst-case execution time
 
 The report also includes references, AI usage declaration and author contribution matrix. Submit the required materials through UTM e-learning.
 
-## 6. Current test results
+## 6. Results (formal L4 campaign)
 
-The P1 implementation was tested on an actual QNX 8.0 x86-64 virtual target with one vCPU and 1 GiB RAM.
+The formal runs were done on 11 Dec 2026 on QNX SDP 8.0 (x86_64 VM, 1 vCPU, 1 GiB):
+- 15 timed runs (10 s warm-up + 60 s measured each), plus 7 fault-injection runs.
+- Full tables, trace paths and interpretation are in [`demo/results/FORMAL_RESULTS.md`](demo/results/FORMAL_RESULTS.md).
 
-CP-B was tested using six 60-second runs, with the same seed, scenario and corrected implementation revision (`5b3e883`).
+**CP-A: priority inversion** (3 × 60 s per mode, 360 trials each, 20 ms deadline)
 
-| Result | Baseline | Resolution |
+| Mode | Mean latency | Max latency | Deadline misses |
+| --- | ---: | ---: | ---: |
+| Baseline (no PI, 40 ms lock) | 92.6 ms | 99.0 ms | 360 / 360 |
+| PI only (PI, 40 ms lock) | 40.1 ms | 42.3 ms | 360 / 360 |
+| Resolution (PI + copy-only lock) | 0.012 ms | 0.049 ms | **0 / 360** |
+
+**CP-B: race condition** (3 × 60 s per mode)
+
+| Metric | Baseline | Resolution |
 | --- | ---: | ---: |
-| Samples processed | 1,800 | 1,800 |
-| Inconsistent snapshots | 1,800 | 0 |
-| Out-of-order attempts | 900 | 0 |
+| Inconsistent snapshots (1,800 samples) | 1,800 | **0** |
+| Broker replay rejects (E_REPLAY) | 900 | **0** |
+| Sample-to-output latency, mean / max (9 state-change outputs) | 2.16 / 2.88 ms | 0.034 / 0.037 ms |
 | Wrong risk transitions | 0 | 0 |
-| Sequence gaps | 0 | 0 |
-| Timer overruns | 0 | 0 |
 
-The separate ten-minute ring-buffer test processed 6,000 records without skipped samples. Mean sampling intervals in the six CP-B runs were within 0.003 ms of 100 ms, although the maximum observed interval spread was 69.589 ms.
+**Fault injection:** all tests behaved as designed.
+- `bad_msg`: 8/8 invalid messages rejected with the correct code.
+- `burst`: 200 requests answered.
+- `cpu_hog`: 0 deadline misses.
+- `stall_sampler`: watchdog → DEGRADED → recovery.
+- `kill_broker` and `kill_telemetry`: the local alarm keeps running and the link reconnects.
 
-**Current status:** the complete production QNX `make all` and full-system Mode C L3 path passed on QNX SDP 8.0 x86_64 with the production broker, sensor node, telemetry client and Windows Dashboard. The formal-duration run used a 10-second warm-up and 60-second measurement, counted 600 sensor samples and had zero application rejections, terminal failures, queue drops or log drops. Analyzer regression tests passed, and a controlled CP-A baseline/resolution comparison is preserved in the external P3 handoff package. P3-05 is PASS for its specified access-policy criteria; P1 and P2 confirmed ALERT and HEARTBEAT remain reserved and return ENOTSUP without changing accepted or replay state. Private demo tokens are configured outside Git under `%LOCALAPPDATA%\P3FloodDemo`; group-wide token approval remains pending. The formal fifteen-run L4 campaign remains P4's responsibility and has not been run. QNX SIL observations do not prove hardware timing guarantees or mathematical WCET.
+System Profiler traces confirm the priority-inheritance boost (uplink 15 → 29).
 
-See [P1 test results and acceptance status](sensor_node/tests/P1_TRACEABILITY.md) for the complete evidence index.
+All values are the maximum observed under the declared load on a virtual target. They are not proven worst-case execution times.
 
 ## 7. How to build and run
 
@@ -138,23 +154,49 @@ Once the executable has been built and deployed to the QNX target, run:
 ./sensor_node --mode=resolution --duration=60 --seed=42 --scenario=flood_rise --log=/tmp/p1-resolution
 ```
 
-**Demo and formal experiments:** [`demo/README.md`](demo/README.md) has the one-click preparation script (`demo/prep_demo.ps1`, rerun after every restart), the video recording script and the dashboard walkthrough. The formal L4 results (CP-A 3 × 3, CP-B 2 × 3, fault injection) are in [`demo/results/FORMAL_RESULTS.md`](demo/results/FORMAL_RESULTS.md).
+**Demo and formal experiments:** [`demo/README.md`](demo/README.md) has:
+- the one-click preparation script, `demo/prep_demo.ps1` (rerun after every restart);
+- the 3-pane live demo layout: Dashboard, Internal Logs and Experiment Runner;
+- the dashboard walkthrough.
 
 The complete production QNX build has passed with `make all`. The [setup guide](docs/SETUP.md) records the verified machine and run procedure; the external handoff package contains raw QNX logs, Dashboard evidence and analysis results.
 
-## 8. Repository and team workflow
+## 8. Presentation and demo video
+
+The deck is a single HTML file: [`presentation/flood-slides.html`](presentation/flood-slides.html), 23 slides.
+- Demo slides 6, 9, 11 and 13 play real screen recordings of the QNX runs.
+- **Live:** https://meishuet16.github.io/flood-detection-qnx/
+- **Offline:** double-click `presentation/flood-slides.html`.
+
+| File | Use |
+| --- | --- |
+| [`presentation/SPEAKER_SCRIPT.md`](presentation/SPEAKER_SCRIPT.md) | Who says what on each slide (4 speakers, about 7:45) |
+| [`presentation/DEMO_SCRIPT.md`](presentation/DEMO_SCRIPT.md) | Recording setup, timeline, what to point at in each demo clip, commands |
+| [`presentation/README.md`](presentation/README.md) | Keyboard controls, and how to re-record the demo clips |
+
+**Deployment:** [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes `presentation/` to GitHub Pages whenever it changes on `main`, with the deck as `index.html`.
+- One-time setup by the repo owner: **Settings → Pages → Source: GitHub Actions**.
+- To redeploy manually: **Actions → Deploy slides to GitHub Pages → Run workflow**.
+
+## 9. Repository and team workflow
 
 | Location | Contents |
 | --- | --- |
-| `sensor_node/` | Sensor node source code |
-| `sensor_node/tests/` | Tests, analysis script and integration guides |
+| `sensor_node/` | Sensor node: sampler, fusion, actuator, watchdog and uplink threads |
+| `sensor_node/tests/` | Tests, CP-B analysis script and integration guides |
 | `common/`, `broker/` | Shared contracts, security checks and native QNX IPC server |
-| `telemetry/`, `host/` | Production telemetry client, UDP bridge and host dashboard |
+| `telemetry/`, `host/` | Telemetry client, UDP bridge, host dashboard and `analyze.py` |
+| `demo/` | Demo preparation, live 3-pane layout, screen recorder and formal results |
+| `presentation/` | Slide deck, demo recordings and scripts |
 
-Each member develops on their own branch and contributes meaningful commits. Review integration changes through pull requests and preserve individual commit history. The group target is at least 10 meaningful commits per member. Keep SDKs, credentials, temporary stubs, VM images and generated binaries out of Git.
+Each member develops on their own branch, and changes are integrated through pull requests that keep individual commit history.
+- Target: at least 10 meaningful commits per member.
+- Keep SDKs, credentials and tokens, temporary stubs, VM images and generated binaries out of Git.
 
-## 9. Documentation and references
+## 10. Documentation and references
 
+- [Formal L4 results](demo/results/FORMAL_RESULTS.md)
+- [Demo and recording guide](demo/README.md)
 - [P1 build and integration handoff](sensor_node/tests/P1_HANDOFF.md)
 - [P1 requirements and QNX test evidence](sensor_node/tests/P1_TRACEABILITY.md)
 - [CP-B analysis script](sensor_node/tests/analyze_cpb.py)
