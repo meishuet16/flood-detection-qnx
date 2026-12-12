@@ -1,0 +1,36 @@
+SHARED_STATE mode=baseline mutex_protocol=PTHREAD_PRIO_NONE
+THREAD_START role=logger policy=SCHED_FIFO priority=1 expected=1 runmask=0x1
+THREAD_START role=sampler policy=SCHED_FIFO priority=20 expected=20 runmask=0x1
+THREAD_START role=fusion policy=SCHED_FIFO priority=28 expected=28 runmask=0x1
+STATE seq=0 risk=0 level_mm=0
+THREAD_START role=uplink policy=SCHED_FIFO priority=15 expected=15 runmask=0x1
+THREAD_START role=actuator policy=SCHED_FIFO priority=30 expected=30 runmask=0x1
+THREAD_START role=watchdog policy=SCHED_FIFO priority=24 expected=24 runmask=0x1
+THREAD_START role=cpa_test policy=SCHED_FIFO priority=29 expected=29 runmask=0x1
+CPA_TEST start mode=0 period_ns=500000000 hold_ns=40000000 hog_ns=60000000 delay_ns=2000000
+THREAD_START role=cpa_hog policy=SCHED_FIFO priority=22 expected=22 runmask=0x1
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=1 latency_ms=98.519[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=2 latency_ms=90.032[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=3 latency_ms=98.106[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=4 latency_ms=88.366[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=5 latency_ms=95.837[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=6 latency_ms=89.043[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=7 latency_ms=94.314[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=8 latency_ms=86.894[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=9 latency_ms=91.157[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=10 latency_ms=95.113[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=11 latency_ms=89.773[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=12 latency_ms=95.962[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=13 latency_ms=88.586[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=14 latency_ms=93.258[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=15 latency_ms=86.180[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=16 latency_ms=90.067[0m
+SAMPLER_SUMMARY samples=81 mean_interval_ns=100010657 min_interval_ns=92938459 max_interval_ns=106849359 jitter_ns=13910900 overruns=0
+FUSION_SUMMARY records=81 skipped=0 invalid=0
+RACE_DETECTED count=81
+UPLINK_SUMMARY sent=16 accepted=16 rejected=0 replayed=0 timeouts=0 disconnects=0 out_of_order=0 stale_drops=0 
+ACTUATOR_SUMMARY events=16 exec_mean_ns=541 exec_max_ns=770 budget_ns=2000000 latency_events=16 latency_max_ns=98518702 deadline_misses=16
+ACTUATOR_EXEC_HIST_0.1ms 16,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+WATCHDOG_SUMMARY ticks=33 exec_max_ns=1430 budget_ns=1000000
+CPA_TEST_SUMMARY trials=16 skipped=0
+SHUTDOWN_OK overwrites=0 log_dropped=0

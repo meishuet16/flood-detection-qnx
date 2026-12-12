@@ -1,0 +1,17 @@
+THREAD_START role=telemetry_main policy=2 priority=10 expected=10
+TELEMETRY_START pid=4325406 broker=flood_broker host=192.168.56.1 port=5005 mode=2 duration=35 scenario=bad_msg
+THREAD_START role=bridge policy=2 priority=10 expected=10
+THREAD_START role=anomaly_receiver policy=2 priority=10 expected=10
+THREAD_START role=aggregator policy=2 priority=10 expected=10
+THREAD_START role=fault_harness policy=2 priority=10 expected=10
+THREAD_START role=tlog-writer policy=1 priority=1 expected=1
+FAULT_CASE scenario=bad_msg case=wrong_version expected=-1 actual=-1 PASS
+FAULT_CASE scenario=bad_msg case=wrong_length expected=-2 actual=-2 PASS
+FAULT_CASE scenario=bad_msg case=wrong_crc expected=-3 actual=-3 PASS
+FAULT_CASE scenario=bad_msg case=wrong_token expected=-4 actual=-4 PASS
+FAULT_CASE scenario=bad_msg case=replayed_old_sequence expected=-5 actual=-5 PASS
+FAULT_CASE scenario=bad_msg case=stale_timestamp expected=-6 actual=-6 PASS
+FAULT_CASE scenario=bad_msg case=out_of_range_value expected=-7 actual=-7 PASS
+FAULT_CASE scenario=bad_msg case=actuate_policy expected=-8 actual=-8 PASS
+TELEMETRY_COUNTS udp_sent=35 udp_failures=0 broker_retries=0 queue_high_water=1 queue_drops=0
+TELEMETRY_STOP result=0

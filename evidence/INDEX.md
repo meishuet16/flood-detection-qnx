@@ -45,3 +45,6 @@ supplementary-timing/: four 12 December timing runs, raw CSVs, genuine traces, h
 - evidence/recovered-historical/flood-video/logs/20261211_062906_baseline_cpa_controlled_r2/traces/system.kev
 - evidence/recovered-historical/flood-video/logs/20261211_062342_baseline_cpa_controlled_r1/traces/system.kev
 - evidence/recovered-historical/flood-video/logs/20261211_055659_resolution_normal_r1/traces/system.kev
+
+## Formal trace recovery (current)
+The supplied formal_L4_traces_20261211.zip restores all 22 original formal traces at demo/results/formal_raw/<run_id>/traces/system.kev. All 22 run IDs match existing evidence. Three additional CP-A wide traces and original archive summaries are retained under formal-L4-recovered-archive/. Existing logs and metadata were not overwritten. Archive CRC and SHA-256 extraction checks passed; trace contents were not re-executed or independently re-analysed. See FORMAL_TRACE_RECOVERY.json. Earlier zero-trace counts above describe the pre-recovery inventory.

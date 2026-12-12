@@ -56,3 +56,7 @@ All Makefile C/header references exist. Current README/docs links checked: zero 
 
 ## Dedicated submission branch
 This branch contains the submission staging contents. Main retains the full development repository and presentation. Production source is based on eae8737; subsequent main publication changed documentation/evidence only. Required missing formal traces remain explicitly listed.
+
+
+## Formal trace recovery update
+All 22 missing formal system.kev files have now been recovered from the user-supplied original archive and placed in matching run directories. The earlier missing-trace list is superseded by evidence/FORMAL_TRACE_RECOVERY.json. Three CP-A wide traces and archive-side summaries are also retained. No experiments were rerun and no production code changed.

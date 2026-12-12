@@ -1,0 +1,17 @@
+Wide-mode kernel trace (tracelogger -w), CP-A cpa_controlled, decoded with QNX host traceprinter.
+sensor_node threads: tid5=uplink(15) tid6=actuator(30) tid8=cpa_test trigger(29) tid9=cpa_hog(22) tid3=sampler(20) tid4=fusion(28) tid7=watchdog(24)
+
+Priority tally (state events) - pi_only: tid5 uplink runs at 15 normally, at 29 (27 times) and 30 (3 times) while holding the PI mutex.
+Priority tally - baseline: tid5 uplink never runs above 15 (PTHREAD_PRIO_NONE).
+
+Excerpt around the first boost (pi_only):
+t:0xfbb9ba97 CPU:00 THREAD          :THNANOSLEEP        pid:7553051 tid:8 priority:29 policy:1
+t:0xfbb9c55f CPU:00 THREAD          :THRUNNING          pid:7553051 tid:9 priority:22 policy:1
+t:0xfd3f95df CPU:00 THREAD          :THREADY            pid:7553051 tid:9 priority:22 policy:1
+t:0xfd4c491f CPU:00 THREAD          :THREADY            pid:7553051 tid:8 priority:29 policy:1
+t:0xfd4c563f CPU:00 THREAD          :THREADY            pid:7553051 tid:2 priority:1 policy:1
+t:0xfd503c87 CPU:00 THREAD          :THRUNNING          pid:7553051 tid:8 priority:29 policy:1
+t:0xfd50d787 CPU:00 THREAD          :THREADY            pid:7553051 tid:5 priority:29 policy:1
+t:0xfd50dfcf CPU:00 THREAD          :THMUTEX            pid:7553051 tid:8 priority:29 policy:1
+t:0xfd50e51f CPU:00 THREAD          :THRUNNING          pid:7553051 tid:5 priority:29 policy:1
+t:0x022f7318 CPU:00 THREAD          :THREADY            pid:7553051 tid:5 priority:29 policy:1
