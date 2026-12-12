@@ -54,5 +54,5 @@ QNX SDP 8.0 clean make all: exit 0. Independent normal smoke: sensor_node (5 s),
 
 All Makefile C/header references exist. Current README/docs links checked: zero broken. Exact private demonstration-token values scanned across text files: zero matches. SDK, binaries, private configurations and presentation excluded. The original repository working tree remains clean at 66806b4; only remote fetch references were refreshed. Formal traces remain missing for all 22 original formal runs; existing supplementary/historical traces are retained without relabelling.
 
-## Repository publication
-Submission exclusions describe the ZIP only. Original member handoffs, presentation and Pages files remain in Git. The repository publication updates final documentation and adds accessible evidence without deleting shared deliverables.
+## Dedicated submission branch
+This branch contains the submission staging contents. Main retains the full development repository and presentation. Production source is based on eae8737; subsequent main publication changed documentation/evidence only. Required missing formal traces remain explicitly listed.
