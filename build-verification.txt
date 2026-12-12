@@ -1,22 +1,10 @@
+Submission build record
 
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>set QNX_BASE=C:/Users/SCSM11/qnx800/ 
+Build command: make --silent all
+Environment: QNX SDP 8.0 command shell, matching private demonstration-token environment loaded.
+Compiler configuration: qcc -Vgcc_ntox86_64 -std=c11 -Wall -Wextra -Werror (Makefile).
+Production targets: sensor_node, ipc_security_broker, telemetry_genai_client.
 
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>if "/" == "/" set QNX_BASE=C:/Users/SCSM11/qnx800 
+Result evidence: the original captured file contained SDK environment initialization only; it did not contain an explicit compiler completion message or exit status. This summary does not infer a successful build from that file. Separately recorded build/smoke verification is described in SUBMISSION_VERIFICATION.md and evidence/submission-smoke/.
 
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>set QNX_TARGET=C:/Users/SCSM11/qnx800/target/qnx 
-
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>set QNX_HOST=C:/Users/SCSM11/qnx800/host/win64/x86_64 
-
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>set QNX_CONFIGURATION_EXCLUSIVE=C:\Users\SCSM11/.qnx 
-
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>set QNX_CONFIGURATION=C:\Users\SCSM11/.qnx 
-
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>set MAKEFLAGS=-IC:/Users/SCSM11/qnx800/target/qnx/usr/include 
-
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>set PATH=C:/Users/SCSM11/qnx800/host/win64/x86_64/usr/bin;C:/Users/SCSM11/qnx800/host/common/bin;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\native\powershell;C:\Users\SCSM11\.codex\tmp\arg0-windows\codex-arg0hd4uhQ;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\native\powershell;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\native\libheif\libheif\bin;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\native\jxrlib\jxrlib\bin;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\native\poppler\Library\bin;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\native\tectonic;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\bin\override;C:\Program Files\Eclipse Adoptium\jdk-25.0.4.101-hotspot\bin;C:\Program Files\Java\jdk-23\bin;c:\mingw\bin;C:\Program Files\Common Files\Oracle\Java\javapath;C:\Program Files (x86)\Common Files\Oracle\Java\javapath;C:\windows\system32;C:\windows;C:\windows\System32\Wbem;C:\windows\System32\WindowsPowerShell\v1.0\;C:\windows\System32\OpenSSH\;C:\Program Files (x86)\NVIDIA Corporation\PhysX\Common;C:\Program Files\NVIDIA Corporation\NVIDIA NvDLISR;C:\Program Files (x86)\Windows Live\Shared;C:\Program Files\Microsoft VS Code\bin;C:\Program Files\dotnet\;C:\Program Files (x86)\Windows Kits\10\Windows Performance Toolkit\;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0\;C:\WINDOWS\System32\OpenSSH\;C:\Program Files\Git\cmd;C:\Flutter\flutter\bin;C:\Program Files\nodejs\;C:\Tools\apache-maven-3.10.0\bin;C:\Tomcat9\bin;C:\Program Files\WSL\;C:\Program Files\PowerShell\7\;C:\Users\SCSM11\AppData\Local\Programs\Python\Python313\Scripts\;C:\Users\SCSM11\AppData\Local\Programs\Python\Python313\;C:\Users\SCSM11\AppData\Local\Programs\Python\Launcher\;C:\Users\SCSM11\AppData\Local\Microsoft\WindowsApps;C:\Users\SCSM11\AppData\Roaming\npm;C:\Users\SCSM11\AppData\Local\Programs\DockerDesktop\resources\bin;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\bin\fallback;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\node\bin;C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt\dependencies\native\git\cmd;C:\Program Files\WindowsApps\OpenAI.Codex_26.1209.2433.0_x64__2p2nqsd0c76g0\app\resources 
-
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>set PYTHONDONTWRITEBYTECODE=1 
-
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>set TMPDIR=C:\Users\SCSM11\AppData\Local\Temp 
-
-C:\Users\SCSM11\Documents\ChatGPT\Ubiquitous Computing\QNX-Code-Submission>if exist C:/Users/SCSM11/qnx800\license-env.bat C:/Users/SCSM11/qnx800\license-env.bat
+Personal environment variables and workstation installation paths were removed. No build or experiment was rerun for this documentation correction.
