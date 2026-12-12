@@ -1,0 +1,19 @@
+SHARED_STATE mode=resolution mutex_protocol=PTHREAD_PRIO_INHERIT
+THREAD_START role=logger policy=SCHED_FIFO priority=1 expected=1 runmask=0x1
+THREAD_START role=sampler policy=SCHED_FIFO priority=20 expected=20 runmask=0x1
+THREAD_START role=fusion policy=SCHED_FIFO priority=28 expected=28 runmask=0x1
+STATE seq=0 risk=0 level_mm=0
+THREAD_START role=uplink policy=SCHED_FIFO priority=15 expected=15 runmask=0x1
+THREAD_START role=actuator policy=SCHED_FIFO priority=30 expected=30 runmask=0x1
+THREAD_START role=watchdog policy=SCHED_FIFO priority=24 expected=24 runmask=0x1
+[31mACTUATOR risk=CRITICAL pump=ON siren=RED gate=CLOSED seq=12 latency_ms=0.030[0m
+STATE seq=12 risk=3 level_mm=2603
+PULSE seq=12 level_mm=2603
+SAMPLER_SUMMARY samples=240 mean_interval_ns=100000163 min_interval_ns=96907434 max_interval_ns=102959100 jitter_ns=6051666 overruns=0
+FUSION_SUMMARY records=240 skipped=0 invalid=1
+RACE_DETECTED count=0
+UPLINK_SUMMARY sent=240 accepted=240 rejected=0 replayed=0 timeouts=0 disconnects=0 out_of_order=0 stale_drops=0 
+ACTUATOR_SUMMARY events=1 exec_mean_ns=389 exec_max_ns=389 budget_ns=2000000 latency_events=1 latency_max_ns=29575 deadline_misses=0
+ACTUATOR_EXEC_HIST_0.1ms 1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+WATCHDOG_SUMMARY ticks=97 exec_max_ns=1720 budget_ns=1000000
+SHUTDOWN_OK overwrites=208 log_dropped=0

@@ -1,0 +1,301 @@
+Dashboard listening on 192.168.56.1:5005 (UDP). Ctrl+C to stop.
+UDP status: NO DATA (waiting for the first valid packet)
+[18:14:27] sensor=CURRENT DATA risk=NORMAL    level=1011 mm      accepted=11 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011 mm *
+  mean=1011 mm  max=1011 mm  rise=0 mm/s
+  reject codes: none  packet=1
+[18:14:28] sensor=CURRENT DATA risk=NORMAL    level=1047 mm      accepted=22 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1047 mm  @
+  mean=1029 mm  max=1047 mm  rise=35 mm/s
+  reject codes: none  packet=2
+[18:14:29] sensor=CURRENT DATA risk=NORMAL    level=1088 mm      accepted=33 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1088 mm  =@
+  mean=1048 mm  max=1088 mm  rise=38 mm/s
+  reject codes: none  packet=3
+[18:14:30] sensor=CURRENT DATA risk=NORMAL    level=1123 mm      accepted=44 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1123 mm  :*@
+  mean=1067 mm  max=1123 mm  rise=37 mm/s
+  reject codes: none  packet=4
+[18:14:31] sensor=CURRENT DATA risk=NORMAL    level=1134 mm      accepted=55 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1134 mm  :+%@
+  mean=1080 mm  max=1134 mm  rise=30 mm/s
+  reject codes: none  packet=5
+[18:14:32] sensor=CURRENT DATA risk=NORMAL    level=1179 mm      accepted=66 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1179 mm  .=**@
+  mean=1097 mm  max=1179 mm  rise=33 mm/s
+  reject codes: none  packet=6
+[18:14:33] sensor=CURRENT DATA risk=NORMAL    level=1210 mm      accepted=77 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1210 mm  .-++#@
+  mean=1113 mm  max=1210 mm  rise=33 mm/s
+  reject codes: none  packet=7
+[18:14:34] sensor=CURRENT DATA risk=NORMAL    level=1225 mm      accepted=88 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1225 mm  .-=+#%@
+  mean=1127 mm  max=1225 mm  rise=30 mm/s
+  reject codes: none  packet=8
+[18:14:35] sensor=CURRENT DATA risk=NORMAL    level=1262 mm      accepted=99 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1262 mm  .:==*##@
+  mean=1142 mm  max=1262 mm  rise=31 mm/s
+  reject codes: none  packet=9
+[18:14:36] sensor=CURRENT DATA risk=NORMAL    level=1300 mm      accepted=110 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1300 mm  .:--+**#@
+  mean=1157 mm  max=1300 mm  rise=32 mm/s
+  reject codes: none  packet=10
+[18:14:37] sensor=CURRENT DATA risk=NORMAL    level=1313 mm      accepted=121 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1313 mm  .:--++*#%@
+  mean=1172 mm  max=1313 mm  rise=30 mm/s
+  reject codes: none  packet=11
+[18:14:38] sensor=CURRENT DATA risk=NORMAL    level=1349 mm      accepted=132 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1349 mm   ::-=++*#%@
+  mean=1186 mm  max=1349 mm  rise=30 mm/s
+  reject codes: none  packet=12
+[18:14:39] sensor=CURRENT DATA risk=NORMAL    level=1391 mm      accepted=143 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1391 mm   .::-=++*#%@
+  mean=1202 mm  max=1391 mm  rise=31 mm/s
+  reject codes: none  packet=13
+[18:14:40] sensor=CURRENT DATA risk=NORMAL    level=1399 mm      accepted=154 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1399 mm   .::-==+*##%@
+  mean=1216 mm  max=1399 mm  rise=29 mm/s
+  reject codes: none  packet=14
+[18:14:41] sensor=CURRENT DATA risk=NORMAL    level=1444 mm      accepted=165 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1444 mm   .::-==+**##%@
+  mean=1231 mm  max=1444 mm  rise=30 mm/s
+  reject codes: none  packet=15
+[18:14:42] sensor=CURRENT DATA risk=NORMAL    level=1481 mm      accepted=176 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1481 mm   .::--==++*##%@
+  mean=1247 mm  max=1481 mm  rise=31 mm/s
+  reject codes: none  packet=16
+[18:14:43] sensor=AGE UNKNOWN  risk=UNKNOWN   level=1488 mm      accepted=176 rejected=0 queue=1/64 drops=0  ** ANOMALY **
+  1-minute water level: 1011..1488 mm   .::--==++*##%%@
+  mean=0 mm  max=0 mm  rise=0 mm/s
+  reject codes: none  packet=17
+[18:14:43] sensor=CURRENT DATA risk=ADVISORY  level=1511 mm      accepted=188 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1511 mm   .::---=++***#%%@
+  mean=1262 mm  max=1511 mm  rise=31 mm/s
+  reject codes: none  packet=18
+[18:14:44] sensor=CURRENT DATA risk=ADVISORY  level=1520 mm      accepted=199 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1520 mm   ..::--=+++**#%%%@
+  mean=1277 mm  max=1520 mm  rise=29 mm/s
+  reject codes: none  packet=19
+[18:14:45] sensor=CURRENT DATA risk=ADVISORY  level=1563 mm      accepted=210 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1563 mm   ..::--===+**###%%@
+  mean=1292 mm  max=1563 mm  rise=30 mm/s
+  reject codes: none  packet=20
+[18:14:46] sensor=CURRENT DATA risk=ADVISORY  level=1575 mm      accepted=221 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1575 mm   ...:--===+***###%%@
+  mean=1306 mm  max=1575 mm  rise=29 mm/s
+  reject codes: none  packet=21
+[18:14:47] sensor=CURRENT DATA risk=ADVISORY  level=1614 mm      accepted=232 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1614 mm   ...::--==+++*####%%@
+  mean=1320 mm  max=1614 mm  rise=30 mm/s
+  reject codes: none  packet=22
+[18:14:48] sensor=CURRENT DATA risk=ADVISORY  level=1643 mm      accepted=243 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1643 mm   ...::--===++***###%%@
+  mean=1335 mm  max=1643 mm  rise=30 mm/s
+  reject codes: none  packet=23
+[18:14:49] sensor=CURRENT DATA risk=ADVISORY  level=1657 mm      accepted=254 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1657 mm   ...:::-===++****###%%@
+  mean=1349 mm  max=1657 mm  rise=29 mm/s
+  reject codes: none  packet=24
+[18:14:50] sensor=CURRENT DATA risk=ADVISORY  level=1709 mm      accepted=265 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1709 mm    ..:::---==++****###%%@
+  mean=1364 mm  max=1709 mm  rise=30 mm/s
+  reject codes: none  packet=25
+[18:14:51] sensor=CURRENT DATA risk=ADVISORY  level=1730 mm      accepted=276 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1730 mm    ..:::---===+++***###%%@
+  mean=1379 mm  max=1730 mm  rise=29 mm/s
+  reject codes: none  packet=26
+[18:14:52] sensor=CURRENT DATA risk=ADVISORY  level=1766 mm      accepted=287 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1766 mm    ..::::--===++++***###%%@
+  mean=1394 mm  max=1766 mm  rise=30 mm/s
+  reject codes: none  packet=27
+[18:14:53] sensor=CURRENT DATA risk=ADVISORY  level=1805 mm      accepted=298 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1805 mm    ...:::---===++++***###%%@
+  mean=1409 mm  max=1805 mm  rise=30 mm/s
+  reject codes: none  packet=28
+[18:14:54] sensor=CURRENT DATA risk=ADVISORY  level=1833 mm      accepted=309 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1833 mm    ...:::---===++++****###%%@
+  mean=1424 mm  max=1833 mm  rise=30 mm/s
+  reject codes: none  packet=29
+[18:14:55] sensor=CURRENT DATA risk=ADVISORY  level=1866 mm      accepted=320 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1866 mm    ...:::---====+++++***###%%@
+  mean=1439 mm  max=1866 mm  rise=30 mm/s
+  reject codes: none  packet=30
+Display-only status summary (template): risk is ADVISORY; latest level is 1866 mm; broker counts are 320 accepted and 0 rejected. This text does not affect alarms.
+[18:14:56] sensor=CURRENT DATA risk=ADVISORY  level=1871 mm      accepted=331 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1871 mm    ...:::----====++++***###%%%@
+  mean=1453 mm  max=1871 mm  rise=29 mm/s
+  reject codes: none  packet=31
+[18:14:57] sensor=CURRENT DATA risk=ADVISORY  level=1928 mm      accepted=342 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1928 mm    ....::::---=====+++***###%%%@
+  mean=1469 mm  max=1928 mm  rise=30 mm/s
+  reject codes: none  packet=32
+[18:14:58] sensor=CURRENT DATA risk=ADVISORY  level=1954 mm      accepted=353 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1954 mm    ....::::---=====+++****###%%%@
+  mean=1484 mm  max=1954 mm  rise=30 mm/s
+  reject codes: none  packet=33
+[18:14:59] sensor=CURRENT DATA risk=ADVISORY  level=1979 mm      accepted=363 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..1979 mm    .....:::---=====++++***#####%%@
+  mean=1499 mm  max=1979 mm  rise=30 mm/s
+  reject codes: none  packet=34
+[18:15:00] sensor=AGE UNKNOWN  risk=UNKNOWN   level=2005 mm      accepted=363 rejected=0 queue=1/64 drops=0  ** ANOMALY **
+  1-minute water level: 1011..2005 mm    .....:::----=====++++***####%%%@
+  mean=0 mm  max=0 mm  rise=0 mm/s
+  reject codes: none  packet=35
+[18:15:00] sensor=CURRENT DATA risk=WARNING   level=2034 mm      accepted=376 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2034 mm     ....::::---======+++****###%%%%@
+  mean=1515 mm  max=2034 mm  rise=31 mm/s
+  reject codes: none  packet=36
+[18:15:01] sensor=CURRENT DATA risk=WARNING   level=2053 mm      accepted=387 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2053 mm     ....::::---======+++****####%%%%@
+  mean=1530 mm  max=2053 mm  rise=30 mm/s
+  reject codes: none  packet=37
+[18:15:02] sensor=CURRENT DATA risk=WARNING   level=2082 mm      accepted=398 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2082 mm     ....::::----=====++++****####%%%%@
+  mean=1545 mm  max=2082 mm  rise=30 mm/s
+  reject codes: none  packet=38
+[18:15:03] sensor=CURRENT DATA risk=WARNING   level=2095 mm      accepted=409 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2095 mm     ....::::-----====+++++***####%%%%%@
+  mean=1560 mm  max=2095 mm  rise=30 mm/s
+  reject codes: none  packet=39
+[18:15:04] sensor=CURRENT DATA risk=WARNING   level=2147 mm      accepted=420 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2147 mm      ....:::------====+++++****####%%%%@
+  mean=1576 mm  max=2147 mm  rise=30 mm/s
+  reject codes: none  packet=40
+[18:15:05] sensor=CURRENT DATA risk=WARNING   level=2153 mm      accepted=431 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2153 mm      ....::::-----=====++++****####%%%%%@
+  mean=1590 mm  max=2153 mm  rise=30 mm/s
+  reject codes: none  packet=41
+[18:15:06] sensor=CURRENT DATA risk=WARNING   level=2192 mm      accepted=442 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2192 mm      ....:::::-----=====+++*****#####%%%%@
+  mean=1605 mm  max=2192 mm  rise=30 mm/s
+  reject codes: none  packet=42
+[18:15:07] sensor=CURRENT DATA risk=WARNING   level=2248 mm      accepted=453 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2248 mm      ....:::::-----=====+++++****######%%%@
+  mean=1621 mm  max=2248 mm  rise=30 mm/s
+  reject codes: none  packet=43
+[18:15:08] sensor=CURRENT DATA risk=WARNING   level=2231 mm      accepted=464 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2248 mm      ....:::::-----=====+++++****######%%%@%
+  mean=1636 mm  max=2248 mm  rise=29 mm/s
+  reject codes: none  packet=44
+[18:15:09] sensor=CURRENT DATA risk=WARNING   level=2293 mm      accepted=475 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2293 mm      ....:::::-------====++++******#####%%%%@
+  mean=1651 mm  max=2293 mm  rise=30 mm/s
+  reject codes: none  packet=45
+[18:15:10] sensor=CURRENT DATA risk=WARNING   level=2321 mm      accepted=486 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2321 mm      .....:::::------=====+++++****######%%%%@
+  mean=1666 mm  max=2321 mm  rise=30 mm/s
+  reject codes: none  packet=46
+[18:15:11] sensor=CURRENT DATA risk=WARNING   level=2368 mm      accepted=497 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2368 mm      .....:::::-------====+++++******#####%%%%@
+  mean=1682 mm  max=2368 mm  rise=30 mm/s
+  reject codes: none  packet=47
+[18:15:12] sensor=CURRENT DATA risk=WARNING   level=2382 mm      accepted=508 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1011..2382 mm      ......::::-------=====++++******#####%%%%%@
+  mean=1697 mm  max=2382 mm  rise=30 mm/s
+  reject codes: none  packet=48
+[18:15:13] sensor=CURRENT DATA risk=WARNING   level=2401 mm      accepted=519 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1047..2401 mm      .....::::::------====+++++*******#####%%%%@
+  mean=1712 mm  max=2401 mm  rise=30 mm/s
+  reject codes: none  packet=49
+[18:15:14] sensor=CURRENT DATA risk=WARNING   level=2427 mm      accepted=529 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1088..2427 mm       ....:::::::-----====++++++*****#####%%%%%@
+  mean=1727 mm  max=2427 mm  rise=30 mm/s
+  reject codes: none  packet=50
+[18:15:15] sensor=CURRENT DATA risk=WARNING   level=2471 mm      accepted=541 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1123..2471 mm       .....::::::-----======++++******#####%%%%@
+  mean=1742 mm  max=2471 mm  rise=30 mm/s
+  reject codes: none  packet=51
+[18:15:16] sensor=AGE UNKNOWN  risk=UNKNOWN   level=2515 mm      accepted=541 rejected=0 queue=1/64 drops=0  ** ANOMALY **
+  1-minute water level: 1134..2515 mm      .....:::::::-----=====++++++*****####%%%%%@
+  mean=0 mm  max=0 mm  rise=0 mm/s
+  reject codes: none  packet=52
+[18:15:16] sensor=CURRENT DATA risk=CRITICAL  level=2515 mm      accepted=553 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1179..2515 mm       ....:::::::-----====++++++*****####%%%%%@@
+  mean=1757 mm  max=2515 mm  rise=30 mm/s
+  reject codes: none  packet=53
+[18:15:17] sensor=CURRENT DATA risk=CRITICAL  level=2534 mm      accepted=564 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1210..2534 mm       .....::::::----=====++++++****#*####%%%%%@
+  mean=1773 mm  max=2534 mm  rise=30 mm/s
+  reject codes: none  packet=54
+[18:15:18] sensor=CURRENT DATA risk=CRITICAL  level=2546 mm      accepted=575 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1225..2546 mm      ......::::::----=====++++++*****####%%%%%%@
+  mean=1787 mm  max=2546 mm  rise=30 mm/s
+  reject codes: none  packet=55
+[18:15:19] sensor=CURRENT DATA risk=CRITICAL  level=2586 mm      accepted=586 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1262..2586 mm       .....:::::-----=====+++++*****######%%%%%@
+  mean=1803 mm  max=2586 mm  rise=30 mm/s
+  reject codes: none  packet=56
+[18:15:20] sensor=CURRENT DATA risk=CRITICAL  level=2604 mm      accepted=597 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1300..2604 mm       ......:::::-----====++++++****#####%%%%%%@
+  mean=1817 mm  max=2604 mm  rise=30 mm/s
+  reject codes: none  packet=57
+[18:15:21] sensor=CURRENT DATA risk=CRITICAL  level=2646 mm      accepted=608 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1313..2646 mm      ......:::::-----======+++++****#####%%%%%%@
+  mean=1832 mm  max=2646 mm  rise=30 mm/s
+  reject codes: none  packet=58
+[18:15:22] sensor=CURRENT DATA risk=CRITICAL  level=2671 mm      accepted=618 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1349..2671 mm       .....:::::-----======++++*****######%%%%%@
+  mean=1847 mm  max=2671 mm  rise=30 mm/s
+  reject codes: none  packet=59
+[18:15:23] sensor=CURRENT DATA risk=CRITICAL  level=2700 mm      accepted=630 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1391..2700 mm        .....::::-----======+++++*****######%%%%@
+  mean=1862 mm  max=2700 mm  rise=30 mm/s
+  reject codes: none  packet=60
+[18:15:24] sensor=CURRENT DATA risk=CRITICAL  level=2738 mm      accepted=641 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1399..2738 mm       .....:::::-----=====+++++******######%%%%@
+  mean=1877 mm  max=2738 mm  rise=30 mm/s
+  reject codes: none  packet=61
+[18:15:25] sensor=CURRENT DATA risk=CRITICAL  level=2777 mm      accepted=652 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1444..2777 mm        .....:::::-----=====+++++*****######%%%%@
+  mean=1893 mm  max=2777 mm  rise=30 mm/s
+  reject codes: none  packet=62
+[18:15:26] sensor=CURRENT DATA risk=CRITICAL  level=2784 mm      accepted=663 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1481..2784 mm        .....::::------=====++++*****######%%%%%@
+  mean=1907 mm  max=2784 mm  rise=30 mm/s
+  reject codes: none  packet=63
+Display-only status summary (template): risk is CRITICAL; latest level is 2784 mm; broker counts are 663 accepted and 0 rejected. This text does not affect alarms.
+[18:15:27] sensor=CURRENT DATA risk=CRITICAL  level=2800 mm      accepted=674 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1488..2800 mm       .....::::------=====++++*****#######%%%%%@
+  mean=1937 mm  max=2800 mm  rise=29 mm/s
+  reject codes: none  packet=64
+[18:15:28] sensor=CURRENT DATA risk=CRITICAL  level=2812 mm      accepted=685 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1511..2812 mm       ....:::::------====+=+++******#####%%%%%%@
+  mean=1967 mm  max=2812 mm  rise=29 mm/s
+  reject codes: none  packet=65
+[18:15:29] sensor=CURRENT DATA risk=CRITICAL  level=2795 mm      accepted=696 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1520..2812 mm       ....::::------====+=+++******#####%%%%%%@%
+  mean=1995 mm  max=2812 mm  rise=28 mm/s
+  reject codes: none  packet=66
+[18:15:30] sensor=CURRENT DATA risk=CRITICAL  level=2799 mm      accepted=707 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1563..2812 mm      .....:::::-----=====++++******#####%%%%%@%%
+  mean=2023 mm  max=2812 mm  rise=28 mm/s
+  reject codes: none  packet=67
+[18:15:31] sensor=CURRENT DATA risk=CRITICAL  level=2805 mm      accepted=718 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1575..2812 mm      ....:::::-----=====++++******#####%%%%%@%%%
+  mean=2051 mm  max=2812 mm  rise=27 mm/s
+  reject codes: none  packet=68
+[18:15:32] sensor=CURRENT DATA risk=CRITICAL  level=2804 mm      accepted=729 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1614..2812 mm      .....::::----=====+++++*****#####%%%%%@%%%%
+  mean=2078 mm  max=2812 mm  rise=27 mm/s
+  reject codes: none  packet=69
+[18:15:33] sensor=CURRENT DATA risk=CRITICAL  level=2799 mm      accepted=740 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1643..2812 mm      ....::::------===+++++******####%%%%%@%%%%%
+  mean=2105 mm  max=2812 mm  rise=26 mm/s
+  reject codes: none  packet=70
+[18:15:34] sensor=CURRENT DATA risk=CRITICAL  level=2798 mm      accepted=751 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1657..2812 mm     ....:::::-----====++++******####%%%%%@%%%%%%
+  mean=2131 mm  max=2812 mm  rise=26 mm/s
+  reject codes: none  packet=71
+[18:15:35] sensor=CURRENT DATA risk=CRITICAL  level=2794 mm      accepted=762 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1709..2812 mm     .....::::-----====++++*****####%%%%%@%%%%%%%
+  mean=2156 mm  max=2812 mm  rise=25 mm/s
+  reject codes: none  packet=72
+[18:15:36] sensor=CURRENT DATA risk=CRITICAL  level=2791 mm      accepted=773 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1730..2812 mm     ....:::::----====++++*****####%%%%%@%%%%%%%%
+  mean=2181 mm  max=2812 mm  rise=25 mm/s
+  reject codes: none  packet=73
+[18:15:37] sensor=CURRENT DATA risk=CRITICAL  level=2804 mm      accepted=784 rejected=0 queue=1/64 drops=0
+  1-minute water level: 1766..2812 mm      ...:::::---====++++*****####%%%%%@%%%%%%%%%
+  mean=2206 mm  max=2812 mm  rise=24 mm/s
+  reject codes: none  packet=74
+UDP status: STALE DATA LINK (no valid packet for 3.0 s)

@@ -1,0 +1,621 @@
+{
+  "source_revision": "f99d2d0696ddbf4e90e086d4b3f9949e1e9f32ae",
+  "instrumentation_commit": "6ad4358",
+  "statistics": "pooled raw samples; linear interpolation (n-1)*p; common [epoch+10s,epoch+70s] interval, complete jobs only",
+  "runs": {
+    "supp_flood_rise_r1": {
+      "metadata": {
+        "run_id": "supp_flood_rise_r1",
+        "scenario": "flood_rise",
+        "mode": "resolution",
+        "seed": "42",
+        "epoch_ns": "339543849237",
+        "warmup_seconds": "10",
+        "measurement_seconds": "60",
+        "source_revision": "f99d2d0696ddbf4e90e086d4b3f9949e1e9f32ae",
+        "instrumentation": "separate codex/report-timing worktree; preserved patch and sha256",
+        "vm": "flood-report-recovery",
+        "vm_cpus": "1",
+        "vm_ram_mb": "1024",
+        "vm_network": "host-only",
+        "vm_data_partition_mb": "512",
+        "trace_scope": "10 seconds beginning approximately epoch+10s"
+      },
+      "window_ns": [
+        349543849237,
+        409543849237
+      ],
+      "measurements": 3489,
+      "sampling_interval_ms": {
+        "n": 599,
+        "min": 58.699517,
+        "mean": 99.99835715191986,
+        "p95": 101.02619899999999,
+        "p99": 102.02839722,
+        "max": 141.654759,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "absolute_interval_error_ms": {
+        "n": 599,
+        "min": 0.001185000000006653,
+        "mean": 0.6926716761268784,
+        "p95": 1.2977959000000017,
+        "p99": 2.1814535800000003,
+        "max": 41.65475900000001,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "exit_status": "broker_exit=0 sensor_exit=0 telemetry_exit=0 trace_exit=0"
+    },
+    "supp_flood_rise_r2": {
+      "metadata": {
+        "run_id": "supp_flood_rise_r2",
+        "scenario": "flood_rise",
+        "mode": "resolution",
+        "seed": "42",
+        "epoch_ns": "416910897690",
+        "warmup_seconds": "10",
+        "measurement_seconds": "60",
+        "source_revision": "f99d2d0696ddbf4e90e086d4b3f9949e1e9f32ae",
+        "instrumentation": "separate codex/report-timing worktree; preserved patch and sha256",
+        "vm": "flood-report-recovery",
+        "vm_cpus": "1",
+        "vm_ram_mb": "1024",
+        "vm_network": "host-only",
+        "vm_data_partition_mb": "512",
+        "trace_scope": "10 seconds beginning approximately epoch+10s"
+      },
+      "window_ns": [
+        426910897690,
+        486910897690
+      ],
+      "measurements": 3489,
+      "sampling_interval_ms": {
+        "n": 599,
+        "min": 95.172457,
+        "mean": 100.00027700500834,
+        "p95": 101.0099656,
+        "p99": 101.65372923999999,
+        "max": 105.120215,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "absolute_interval_error_ms": {
+        "n": 599,
+        "min": 0.0009150000000062164,
+        "mean": 0.46347963272120224,
+        "p95": 1.3000243999999996,
+        "p99": 2.0697802999999797,
+        "max": 5.120215000000002,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "exit_status": "broker_exit=0 sensor_exit=0 telemetry_exit=0 trace_exit=0"
+    },
+    "supp_flood_rise_r3": {
+      "metadata": {
+        "run_id": "supp_flood_rise_r3",
+        "scenario": "flood_rise",
+        "mode": "resolution",
+        "seed": "42",
+        "epoch_ns": "494160327813",
+        "warmup_seconds": "10",
+        "measurement_seconds": "60",
+        "source_revision": "f99d2d0696ddbf4e90e086d4b3f9949e1e9f32ae",
+        "instrumentation": "separate codex/report-timing worktree; preserved patch and sha256",
+        "vm": "flood-report-recovery",
+        "vm_cpus": "1",
+        "vm_ram_mb": "1024",
+        "vm_network": "host-only",
+        "vm_data_partition_mb": "512",
+        "trace_scope": "10 seconds beginning approximately epoch+10s"
+      },
+      "window_ns": [
+        504160327813,
+        564160327813
+      ],
+      "measurements": 3486,
+      "sampling_interval_ms": {
+        "n": 599,
+        "min": 90.840013,
+        "mean": 99.99971045742905,
+        "p95": 100.9960015,
+        "p99": 101.82507525999999,
+        "max": 108.380948,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "absolute_interval_error_ms": {
+        "n": 599,
+        "min": 0.0005639999999971224,
+        "mean": 0.4958237762938231,
+        "p95": 1.2134182999999994,
+        "p99": 4.473769939999988,
+        "max": 9.159987000000001,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "exit_status": "broker_exit=0 sensor_exit=0 telemetry_exit=0 trace_exit=0"
+    },
+    "supp_normal_r1": {
+      "metadata": {
+        "run_id": "supp_normal_r1",
+        "scenario": "normal",
+        "mode": "resolution",
+        "seed": "42",
+        "epoch_ns": "235206464713",
+        "warmup_seconds": "10",
+        "measurement_seconds": "60",
+        "source_revision": "f99d2d0696ddbf4e90e086d4b3f9949e1e9f32ae",
+        "instrumentation": "separate codex/report-timing worktree; preserved patch and sha256",
+        "vm": "flood-report-recovery",
+        "vm_cpus": "1",
+        "vm_ram_mb": "1024",
+        "vm_network": "host-only",
+        "vm_data_partition_mb": "512",
+        "trace_scope": "10 seconds beginning approximately epoch+10s"
+      },
+      "window_ns": [
+        245206464713,
+        305206464713
+      ],
+      "measurements": 3480,
+      "sampling_interval_ms": {
+        "n": 599,
+        "min": 84.026113,
+        "mean": 100.00109584808013,
+        "p95": 100.9607361,
+        "p99": 101.86691836,
+        "max": 116.197909,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "absolute_interval_error_ms": {
+        "n": 599,
+        "min": 0.0012470000000064374,
+        "mean": 0.48627189482470784,
+        "p95": 1.1942253000000038,
+        "p99": 2.5841448199999917,
+        "max": 16.197908999999996,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "exit_status": "broker_exit=0 sensor_exit=0 telemetry_exit=0 trace_exit=0"
+    }
+  },
+  "metrics": {
+    "actuator": {
+      "cpu_ms": {
+        "n": 9,
+        "min": 0.000873,
+        "mean": 0.00116,
+        "p95": 0.0014776,
+        "p99": 0.00154832,
+        "max": 0.001566,
+        "limit": 2,
+        "violations": 0,
+        "violation_rate": 0.0
+      },
+      "elapsed_ms": {
+        "n": 9,
+        "min": 0.001395,
+        "mean": 0.0018648888888888888,
+        "p95": 0.0026642,
+        "p99": 0.0028696399999999997,
+        "max": 0.002921,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 9,
+        "min": 0.029743,
+        "mean": 0.04038111111111111,
+        "p95": 0.0515134,
+        "p99": 0.05230988,
+        "max": 0.052509,
+        "limit": 20,
+        "violations": 0,
+        "violation_rate": 0.0
+      }
+    },
+    "aggregator": {
+      "cpu_ms": {
+        "n": 240,
+        "min": 0.019213,
+        "mean": 0.036464629166666665,
+        "p95": 0.0500745,
+        "p99": 0.14263251999999882,
+        "max": 0.351002,
+        "limit": 50,
+        "violations": 0,
+        "violation_rate": 0.0
+      },
+      "elapsed_ms": {
+        "n": 240,
+        "min": 0.041236,
+        "mean": 0.11870209583333333,
+        "p95": 0.20220455,
+        "p99": 0.46675370999999927,
+        "max": 0.680954,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 240,
+        "min": 0.254423,
+        "mean": 1.435401325,
+        "p95": 2.3177237499999994,
+        "p99": 5.243271689999991,
+        "max": 19.015528,
+        "limit": 500,
+        "violations": 0,
+        "violation_rate": 0.0
+      }
+    },
+    "aggregator_query": {
+      "cpu_ms": null,
+      "elapsed_ms": {
+        "n": 240,
+        "min": 0.021261,
+        "mean": 0.08603725416666666,
+        "p95": 0.14791099999999982,
+        "p99": 0.4320529599999989,
+        "max": 0.652666,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 240,
+        "min": 0.021261,
+        "mean": 0.08603725416666666,
+        "p95": 0.14791099999999982,
+        "p99": 0.4320529599999989,
+        "max": 0.652666,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      }
+    },
+    "bridge": {
+      "cpu_ms": {
+        "n": 249,
+        "min": 0.010098,
+        "mean": 0.02401327309236948,
+        "p95": 0.052878199999999986,
+        "p99": 0.1259852400000002,
+        "max": 0.213259,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "elapsed_ms": {
+        "n": 249,
+        "min": 0.098333,
+        "mean": 0.26459144578313254,
+        "p95": 0.7774013999999989,
+        "p99": 1.8505086800000052,
+        "max": 7.101605,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 249,
+        "min": 0.103332,
+        "mean": 0.2862717389558233,
+        "p95": 0.8785345999999998,
+        "p99": 1.8710356000000052,
+        "max": 7.11067,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      }
+    },
+    "bridge_queue_scope": {
+      "cpu_ms": null,
+      "elapsed_ms": {
+        "n": 249,
+        "min": 0.004939,
+        "mean": 0.021680293172690764,
+        "p95": 0.08714119999999996,
+        "p99": 0.13187916000000013,
+        "max": 0.447157,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 249,
+        "min": 0.004939,
+        "mean": 0.021680293172690764,
+        "p95": 0.08714119999999996,
+        "p99": 0.13187916000000013,
+        "max": 0.447157,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      }
+    },
+    "fusion": {
+      "cpu_ms": {
+        "n": 2400,
+        "min": 0.006736,
+        "mean": 0.02500887,
+        "p95": 0.024876449999999994,
+        "p99": 0.08625135999999965,
+        "max": 17.646765,
+        "limit": 4,
+        "violations": 1,
+        "violation_rate": 0.0004166666666666667
+      },
+      "elapsed_ms": {
+        "n": 2400,
+        "min": 0.007107,
+        "mean": 0.0291847075,
+        "p95": 0.02593504999999996,
+        "p99": 0.09888400999999931,
+        "max": 18.140909,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 2400,
+        "min": 0.014013,
+        "mean": 0.0434688025,
+        "p95": 0.04799709999999986,
+        "p99": 0.12442142999999883,
+        "max": 18.157984,
+        "limit": 20,
+        "violations": 0,
+        "violation_rate": 0.0
+      }
+    },
+    "sampler": {
+      "cpu_ms": {
+        "n": 2400,
+        "min": 0.008703,
+        "mean": 0.020801364583333332,
+        "p95": 0.02980049999999996,
+        "p99": 0.0679724199999999,
+        "max": 0.356402,
+        "limit": 5,
+        "violations": 0,
+        "violation_rate": 0.0
+      },
+      "elapsed_ms": {
+        "n": 2400,
+        "min": 0.022806,
+        "mean": 0.06416289291666667,
+        "p95": 0.08448749999999997,
+        "p99": 0.23122495999999898,
+        "max": 18.183039,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 2400,
+        "min": 0.3053,
+        "mean": 1.39523505125,
+        "p95": 2.3540097,
+        "p99": 3.2923039399999894,
+        "max": 43.116018,
+        "limit": 50,
+        "violations": 0,
+        "violation_rate": 0.0
+      }
+    },
+    "uplink": {
+      "cpu_ms": {
+        "n": 2399,
+        "min": 0.007729,
+        "mean": 0.03026851438099208,
+        "p95": 0.04446899999999999,
+        "p99": 0.09384005999999999,
+        "max": 0.418779,
+        "limit": 3,
+        "violations": 0,
+        "violation_rate": 0.0
+      },
+      "elapsed_ms": {
+        "n": 2399,
+        "min": 0.022094,
+        "mean": 0.09491203584827011,
+        "p95": 0.138292,
+        "p99": 0.36218367999999995,
+        "max": 7.154043,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 2399,
+        "min": 0.109807,
+        "mean": 48.32204213630679,
+        "p95": 95.6079425,
+        "p99": 99.97533752,
+        "max": 103.506648,
+        "limit": 100,
+        "violations": 24,
+        "violation_rate": 0.010004168403501459
+      }
+    },
+    "uplink_alarm_lock_scope": {
+      "cpu_ms": null,
+      "elapsed_ms": {
+        "n": 2399,
+        "min": 7e-05,
+        "mean": 0.0004377265527303043,
+        "p95": 0.0006320999999999999,
+        "p99": 0.001034,
+        "max": 0.206745,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 2399,
+        "min": 7e-05,
+        "mean": 0.0004377265527303043,
+        "p95": 0.0006320999999999999,
+        "p99": 0.001034,
+        "max": 0.206745,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      }
+    },
+    "uplink_ipc": {
+      "cpu_ms": null,
+      "elapsed_ms": {
+        "n": 2399,
+        "min": 0.015379,
+        "mean": 0.06857623092955398,
+        "p95": 0.0958141,
+        "p99": 0.21804031999999984,
+        "max": 7.129621,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 2399,
+        "min": 0.015379,
+        "mean": 0.06857623092955398,
+        "p95": 0.0958141,
+        "p99": 0.21804031999999984,
+        "max": 7.129621,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      }
+    },
+    "watchdog": {
+      "cpu_ms": {
+        "n": 960,
+        "min": 0.000583,
+        "mean": 0.0015842666666666667,
+        "p95": 0.0023794999999999997,
+        "p99": 0.0038632899999999975,
+        "max": 0.097249,
+        "limit": 1,
+        "violations": 0,
+        "violation_rate": 0.0
+      },
+      "elapsed_ms": {
+        "n": 960,
+        "min": 0.001014,
+        "mean": 0.006225279166666667,
+        "p95": 0.0094665,
+        "p99": 0.015426119999999982,
+        "max": 0.106152,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      },
+      "response_ms": {
+        "n": 960,
+        "min": 0.001014,
+        "mean": 0.006225279166666667,
+        "p95": 0.0094665,
+        "p99": 0.015426119999999982,
+        "max": 0.106152,
+        "limit": null,
+        "violations": null,
+        "violation_rate": null
+      }
+    }
+  },
+  "sampling_interval_ms": {
+    "n": 2396,
+    "min": 58.699517,
+    "mean": 99.99986011560935,
+    "p95": 100.9942225,
+    "p99": 101.91704605000001,
+    "max": 141.654759,
+    "limit": null,
+    "violations": null,
+    "violation_rate": null
+  },
+  "host_down": {
+    "host_stop_confirmed_ns": 362007657342,
+    "host_restart_ns": 392441922746,
+    "host_absent_s": 30.434265404,
+    "local_outputs": [
+      {
+        "ts_ns": "374363558783",
+        "module": "sensor",
+        "thread": "actuator",
+        "event": "OUTPUT",
+        "seq": "337",
+        "value1": "2",
+        "value2": "31289",
+        "note": "latency_ns"
+      },
+      {
+        "ts_ns": "390563620599",
+        "module": "sensor",
+        "thread": "actuator",
+        "event": "OUTPUT",
+        "seq": "499",
+        "value1": "3",
+        "value2": "51997",
+        "note": "latency_ns"
+      }
+    ],
+    "bridge_completions_while_host_absent": 32,
+    "dashboard_recovered": true,
+    "exit_status": "broker_exit=0 sensor_exit=0 telemetry_exit=0 trace_exit=0"
+  },
+  "broker": {
+    "cpu_ms": {
+      "n": 2648,
+      "min": 0.009516,
+      "mean": 0.041472412009063445,
+      "p95": 0.06148750000000001,
+      "p99": 0.13906372000000072,
+      "max": 1.787492,
+      "limit": 3,
+      "violations": 0,
+      "violation_rate": 0.0
+    },
+    "elapsed_ms": {
+      "n": 2648,
+      "min": 0.009516,
+      "mean": 0.04995391314199396,
+      "p95": 0.06948865000000001,
+      "p99": 0.1717771100000035,
+      "max": 7.11075,
+      "limit": null,
+      "violations": null,
+      "violation_rate": null
+    }
+  },
+  "uplink_availability_bounds": {
+    "explanation": "Record becomes available between original acquisition and completion of sampler job; lower bound may be loose because consumers can preempt sampler after publication. Bounds do not locate the exact publication instruction.",
+    "minimum_response_ms": {
+      "n": 2399,
+      "min": 0.060831,
+      "mean": 48.26649466486036,
+      "p95": 95.56660219999999,
+      "p99": 99.95072018,
+      "max": 103.465583,
+      "limit": 100,
+      "violations": 24,
+      "violation_rate": 0.010004168403501459
+    }
+  }
+}

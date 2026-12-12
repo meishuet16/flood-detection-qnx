@@ -1,0 +1,1 @@
+RUN_COMPLETE run_id=20261206_003420_resolution_flash_r1 sensor_status=0 telemetry_status=0 broker_status=0 logs=/tmp/p3-final-l3-20261208-02b457d/logs/20261206_003420_resolution_flash_r1

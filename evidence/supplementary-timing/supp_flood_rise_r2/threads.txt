@@ -1,0 +1,120 @@
+     pid tid name                         thread name          STATE          Blocked                     
+       1   1 /proc/boot/procnto-smp-instr idle_cpu_0           READY                                      
+       1   2 /proc/boot/procnto-smp-instr ipi_cpu_0            INTR                                       
+       1   3 /proc/boot/procnto-smp-instr clock_cpu_0          INTR                                       
+       1   4 /proc/boot/procnto-smp-instr sched_sporadic       NANOSLEEP                                  
+       1   5 /proc/boot/procnto-smp-instr proc_pool_manager    ???                                        
+       1   6 /proc/boot/procnto-smp-instr proc_pool_thread     RECEIVE        1                           
+       1   7 /proc/boot/procnto-smp-instr proc_pool_thread     RECEIVE        1                           
+       1   8 /proc/boot/procnto-smp-instr proc_pool_thread     RUNNING                                    
+       1   9 /proc/boot/procnto-smp-instr proc_pool_thread     RECEIVE        1                           
+       1  10 /proc/boot/procnto-smp-instr proc_pool_thread     RECEIVE        1                           
+       1  11 /proc/boot/procnto-smp-instr proc_pool_thread     RECEIVE        1                           
+   16387   1 proc/boot/slogger2           1                    RECEIVE        1                           
+   28676   1 proc/boot/pci-server         1                    RECEIVE        1                           
+   28676   2 proc/boot/pci-server         2                    RECEIVE        1                           
+   28676   3 proc/boot/pci-server         3                    RECEIVE        1                           
+   49157   1 proc/boot/devc-con           1                    RECEIVE        1                           
+   49157   2 proc/boot/devc-con           2                    INTR                                       
+   57351   1 proc/boot/ksh                1                    REPLY          49157                       
+   65544   1 proc/boot/ksh                1                    REPLY          49157                       
+   73737   1 proc/boot/ksh                1                    REPLY          49157                       
+   81930   1 proc/boot/ksh                1                    REPLY          49157                       
+   86022   1 proc/boot/fsevmgr            1                    SIGWAITINFO                                
+   86022   2 proc/boot/fsevmgr            fsys_resmgr          RECEIVE        1                           
+   86022   3 proc/boot/fsevmgr            client_resmgr        RECEIVE        2                           
+   86022   4 proc/boot/fsevmgr            fsys_resmgr          RECEIVE        1                           
+   90123   1 proc/boot/devb-eide          xpt_signal_handler   SIGWAITINFO                                
+   90123   2 proc/boot/devb-eide          eide_driver_thread   RECEIVE        1                           
+   90123   3 proc/boot/devb-eide          3                    INTR                                       
+   90123   4 proc/boot/devb-eide          async_io             RECEIVE        3                           
+   90123   5 proc/boot/devb-eide          fsnotify_flusher     RECEIVE        4                           
+   90123   6 proc/boot/devb-eide          fsnotify_waiter      RECEIVE        5                           
+   90123   7 proc/boot/devb-eide          fsys_resmgr          RECEIVE        2                           
+   90123   8 proc/boot/devb-eide          fsys_resmgr          RECEIVE        2                           
+   90123   9 proc/boot/devb-eide          fsys_resmgr          RECEIVE        2                           
+   90123  10 proc/boot/devb-eide          fsys_resmgr          RECEIVE        2                           
+   90123  11 proc/boot/devb-eide          fsys_resmgr          RECEIVE        2                           
+   90123  12 proc/boot/devb-eide          fsys_resmgr          RECEIVE        2                           
+   90123  13 proc/boot/devb-eide          fsys_resmgr          RECEIVE        2                           
+   90123  14 proc/boot/devb-eide          fsys_resmgr          RECEIVE        2                           
+  155660   1 system/bin/random            Signal Thread        SIGWAITINFO                                
+  155660   2 system/bin/random            py Collection Thread NANOSLEEP                                  
+  155660   3 system/bin/random            Resmgr Thread        RECEIVE        1                           
+  155660   4 system/bin/random            Seed Save Thread     RECEIVE        2                           
+  167949   1 system/bin/pipe              1                    SIGWAITINFO                                
+  167949   2 system/bin/pipe              2                    RECEIVE        1                           
+  167949   3 system/bin/pipe              3                    RECEIVE        1                           
+  167949   4 system/bin/pipe              4                    RECEIVE        1                           
+  180238   1 system/bin/devc-pty          1                    RECEIVE        1                           
+  184335   1 system/bin/dumper            1                    RECEIVE        1                           
+  184335   2 system/bin/dumper            2                    RECEIVE        2                           
+  188432   1 system/bin/io-sock           io-sock main         SIGWAITINFO                                
+  188432   2 system/bin/io-sock           qnx_kthread_context  SIGWAITINFO                                
+  188432   3 system/bin/io-sock           softirq_0            SEM            461d3b50d8                  
+  188432   4 system/bin/io-sock           in6m_free taskq      SEM            461d3b4ed8                  
+  188432   5 system/bin/io-sock           inm_free taskq       SEM            461d3b4dd8                  
+  188432   6 system/bin/io-sock           kqueue_ctx taskq     SEM            461d3b4cd8                  
+  188432   7 system/bin/io-sock           jail_remove taskq    SEM            461d3b4bd8                  
+  188432   8 system/bin/io-sock           bus taskq            SEM            461d3b4ad8                  
+  188432   9 system/bin/io-sock           fast_taskqueue       SEM            461d3b49d8                  
+  188432  10 system/bin/io-sock           thread taskq         SEM            461d3b48d8                  
+  188432  11 system/bin/io-sock           Giant taskq          RECEIVE        2                           
+  188432  12 system/bin/io-sock           task queue           RECEIVE        3                           
+  188432  13 system/bin/io-sock           netisr 0             RECEIVE        4                           
+  188432  14 system/bin/io-sock           clock (0)            RECEIVE        5                           
+  188432  15 system/bin/io-sock           epair_task           SEM            461d3b38d8                  
+  188432  16 system/bin/io-sock           ip_mroute_tskq task  SEM            461d3b2ad8                  
+  188432  17 system/bin/io-sock           sctp_iterator        CONDVAR        (0x461d396a4c)              
+  188432  18 system/bin/io-sock           pf purge             CONDVAR        (0x461d3962cc)              
+  188432  19 system/bin/io-sock           pf send              RECEIVE        6                           
+  188432  20 system/bin/io-sock           pfsync               RECEIVE        7                           
+  188432  21 system/bin/io-sock           uma                  CONDVAR        (0x461d39644c)              
+  188432  22 system/bin/io-sock           proc death listener  RECEIVE        8                           
+  188432  23 system/bin/io-sock           resmgr chan 1        RECEIVE        1                           
+  188432  24 system/bin/io-sock           resmgr chan 1        RECEIVE        1                           
+  188432  25 system/bin/io-sock           unblock chan 1       RECEIVE        1                           
+  188432  26 system/bin/io-sock           if_io_tqg_0          SEM            461e10b6d8                  
+  188432  27 system/bin/io-sock           if_config_tqg_0      SEM            461d3b27d8                  
+  188432  28 system/bin/io-sock           iousb_poll_tq        SEM            461e10bdd8                  
+  188432  29 system/bin/io-sock           virtio_pci0 irq 9    INTR                                       
+  188432  30 system/bin/io-sock           vtnet0 rxq 0         SEM            461e10b0d8                  
+  188432  31 system/bin/io-sock           vtnet0 txq 0         SEM            461e10aed8                  
+  188432  32 system/bin/io-sock           resmgr chan 1        RECEIVE        1                           
+  278548   1 system/bin/sshd              1                    SIGWAITINFO                                
+  282643   1 system/bin/qconn             1                    SIGWAITINFO                                
+  282643   2 system/bin/qconn             2                    RECEIVE        1                           
+  286743   1 system/bin/mqueue            1                    RECEIVE        1                           
+  327701   1 system/bin/io-usb-otg        signal_handler       SIGWAITINFO                                
+  327701   2 system/bin/io-usb-otg        usbmgr 0             CONDVAR        (0x4de0f9f8e0)              
+  327701   3 system/bin/io-usb-otg        hub 1                CONDVAR        (0x4de0fa0400)              
+  327701   4 system/bin/io-usb-otg        enumerator 2         CONDVAR        (0x4de0fa0f20)              
+  327701   5 system/bin/io-usb-otg        usbdi_resmgr         RECEIVE        1                           
+  327701   6 system/bin/io-usb-otg        usbdi_resmgr         RECEIVE        2                           
+  327701   7 system/bin/io-usb-otg        usbdi_resmgr         RECEIVE        1                           
+ 1314818   1 system/bin/sshd-session      1                    SIGWAITINFO                                
+ 1327121   1 system/bin/sshd-session      1                    SIGWAITINFO                                
+ 1327122   1 bin/sh                       1                    SIGSUSPEND                                 
+ 1331222   1 bin/sh                       1                    SIGSUSPEND                                 
+ 1359896   1 ./ipc_security_broker        1                    NANOSLEEP                                  
+ 1359896   2 ./ipc_security_broker        2                    READY                                      
+ 1359896   3 ./ipc_security_broker        3                    CONDVAR        (0x228bc34008)              
+ 1359896   4 ./ipc_security_broker        4                    RECEIVE        1                           
+ 1359896   5 ./ipc_security_broker        5                    RECEIVE        1                           
+ 1372185   1 ./sensor_node                1                    SIGWAITINFO                                
+ 1372185   2 ./sensor_node                2                    READY                                      
+ 1372185   3 ./sensor_node                3                    RECEIVE        1                           
+ 1372185   4 ./sensor_node                4                    CONDVAR        (0x2d117114e0)              
+ 1372185   5 ./sensor_node                5                    CONDVAR        (0x2d117114e0)              
+ 1372185   6 ./sensor_node                6                    CONDVAR        (0x2d1173f858)              
+ 1372185   7 ./sensor_node                7                    RECEIVE        2                           
+ 1372186   1 ./telemetry_genai_client     1                    NANOSLEEP                                  
+ 1372186   2 ./telemetry_genai_client     2                    READY                                      
+ 1372186   3 ./telemetry_genai_client     3                    CONDVAR        (0x3d18a0c198)              
+ 1372186   4 ./telemetry_genai_client     4                    RECEIVE        1                           
+ 1372186   5 ./telemetry_genai_client     5                    RECEIVE        2                           
+ 1372187   1 bin/sh                       1                    SIGSUSPEND                                 
+ 1400861   1 system/bin/tracelogger       1                    RECEIVE        1                           
+ 1400861   2 system/bin/tracelogger       2                    SIGWAITINFO                                
+ 1400861   3 system/bin/tracelogger       3                    TRACEBUFFER                                
+ 1458204   1 proc/boot/pidin              1                    REPLY          1                           

@@ -1,0 +1,1 @@
+CASE real_P1_registered_notification expected=water_mm actual=2603 PASS (P3-owned subscriber, not P4)

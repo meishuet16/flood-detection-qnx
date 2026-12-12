@@ -1,0 +1,104 @@
+SHARED_STATE mode=baseline mutex_protocol=PTHREAD_PRIO_NONE
+THREAD_START role=logger policy=SCHED_FIFO priority=1 expected=1 runmask=0x1
+THREAD_START role=sampler policy=SCHED_FIFO priority=20 expected=20 runmask=0x1
+THREAD_START role=fusion policy=SCHED_FIFO priority=28 expected=28 runmask=0x1
+STATE seq=0 risk=0 level_mm=0
+THREAD_START role=uplink policy=SCHED_FIFO priority=15 expected=15 runmask=0x1
+THREAD_START role=actuator policy=SCHED_FIFO priority=30 expected=30 runmask=0x1
+THREAD_START role=watchdog policy=SCHED_FIFO priority=24 expected=24 runmask=0x1
+THREAD_START role=cpa_test policy=SCHED_FIFO priority=29 expected=29 runmask=0x1
+CPA_TEST start mode=0 period_ns=500000000 hold_ns=40000000 hog_ns=60000000 delay_ns=2000000
+THREAD_START role=cpa_hog policy=SCHED_FIFO priority=22 expected=22 runmask=0x1
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=1 latency_ms=91.932[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=2 latency_ms=88.891[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=3 latency_ms=89.408[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=4 latency_ms=90.428[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=5 latency_ms=94.597[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=6 latency_ms=93.348[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=7 latency_ms=96.471[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=8 latency_ms=88.889[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=9 latency_ms=91.476[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=10 latency_ms=94.912[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=11 latency_ms=97.213[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=12 latency_ms=88.514[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=13 latency_ms=91.768[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=14 latency_ms=95.478[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=15 latency_ms=87.000[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=16 latency_ms=89.711[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=17 latency_ms=94.697[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=18 latency_ms=96.728[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=19 latency_ms=88.134[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=20 latency_ms=90.963[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=21 latency_ms=93.479[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=22 latency_ms=95.356[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=23 latency_ms=87.631[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=24 latency_ms=90.039[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=25 latency_ms=91.871[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=26 latency_ms=93.878[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=27 latency_ms=104.114[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=28 latency_ms=90.806[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=29 latency_ms=91.990[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=30 latency_ms=94.440[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=31 latency_ms=95.339[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=32 latency_ms=86.688[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=33 latency_ms=91.234[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=34 latency_ms=93.498[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=35 latency_ms=100.237[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=36 latency_ms=86.001[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=37 latency_ms=87.597[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=38 latency_ms=91.577[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=39 latency_ms=93.450[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=40 latency_ms=96.747[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=41 latency_ms=88.865[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=42 latency_ms=95.192[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=43 latency_ms=96.884[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=44 latency_ms=88.630[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=45 latency_ms=91.192[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=46 latency_ms=95.493[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=47 latency_ms=96.779[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=48 latency_ms=88.866[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=49 latency_ms=91.225[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=50 latency_ms=84.186[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=51 latency_ms=96.671[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=52 latency_ms=89.702[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=53 latency_ms=92.161[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=54 latency_ms=94.296[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=55 latency_ms=96.712[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=56 latency_ms=90.281[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=57 latency_ms=90.551[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=58 latency_ms=94.630[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=59 latency_ms=86.731[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=60 latency_ms=90.892[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=61 latency_ms=92.230[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=62 latency_ms=94.058[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=63 latency_ms=97.459[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=64 latency_ms=88.081[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=65 latency_ms=91.145[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=66 latency_ms=93.420[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=67 latency_ms=96.429[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=68 latency_ms=88.514[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=69 latency_ms=92.683[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=70 latency_ms=94.493[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=71 latency_ms=87.248[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=72 latency_ms=89.625[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=73 latency_ms=95.021[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=74 latency_ms=90.046[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=75 latency_ms=90.176[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=76 latency_ms=95.132[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=77 latency_ms=95.663[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=78 latency_ms=96.098[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=79 latency_ms=97.662[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=80 latency_ms=86.418[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=81 latency_ms=90.688[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=82 latency_ms=89.370[0m
+[33mACTUATOR risk=WARNING pump=OFF siren=YELLOW gate=OPEN seq=83 latency_ms=92.520[0m
+[32mACTUATOR risk=ADVISORY pump=OFF siren=OFF gate=OPEN seq=84 latency_ms=95.917[0m
+SAMPLER_SUMMARY samples=421 mean_interval_ns=100013432 min_interval_ns=58088613 max_interval_ns=143194186 jitter_ns=85105573 overruns=0
+FUSION_SUMMARY records=421 skipped=0 invalid=0
+RACE_DETECTED count=421
+UPLINK_SUMMARY sent=84 accepted=84 rejected=0 replayed=0 timeouts=0 disconnects=0 out_of_order=0 stale_drops=0 
+ACTUATOR_SUMMARY events=84 exec_mean_ns=1477 exec_max_ns=63874 budget_ns=2000000 latency_events=84 latency_max_ns=104114096 deadline_misses=84
+ACTUATOR_EXEC_HIST_0.1ms 84,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+WATCHDOG_SUMMARY ticks=169 exec_max_ns=10478 budget_ns=1000000
+CPA_TEST_SUMMARY trials=84 skipped=0
+SHUTDOWN_OK overwrites=0 log_dropped=0

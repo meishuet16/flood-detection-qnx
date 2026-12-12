@@ -1,0 +1,15 @@
+SHARED_STATE mode=resolution mutex_protocol=PTHREAD_PRIO_INHERIT
+THREAD_START role=logger policy=SCHED_FIFO priority=1 expected=1 runmask=0x1
+THREAD_START role=sampler policy=SCHED_FIFO priority=20 expected=20 runmask=0x1
+THREAD_START role=fusion policy=SCHED_FIFO priority=28 expected=28 runmask=0x1
+STATE seq=0 risk=0 level_mm=0
+THREAD_START role=uplink policy=SCHED_FIFO priority=15 expected=15 runmask=0x1
+TEST_INJECTION priority_mismatch role=actuator configured=30 actual=31
+THREAD_START role=actuator policy=SCHED_FIFO priority=31 expected=30 runmask=0x1
+THREAD_START_CHECK_FAIL role=actuator error=71
+SAMPLER_SUMMARY samples=0 intervals=0 overruns=0
+FUSION_SUMMARY records=0 skipped=0 invalid=0
+RACE_DETECTED count=0
+UPLINK_SUMMARY sent=0 accepted=0 rejected=0 replayed=0 timeouts=0 disconnects=0 out_of_order=0 stale_drops=0 
+RUNTIME_FAIL errno=71
+SHUTDOWN_OK overwrites=0 log_dropped=0

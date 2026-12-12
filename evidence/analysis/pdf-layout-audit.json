@@ -1,0 +1,837 @@
+{
+  "pages": 34,
+  "pages_before_appendices": 24,
+  "appendix_start": 25,
+  "toc_entries": [
+    {
+      "heading": "1.0 Introduction and Selected UbiComp SDG Application",
+      "reported_page": 4,
+      "found_pages": [
+        4
+      ],
+      "matches": true
+    },
+    {
+      "heading": "1.1 Introduction",
+      "reported_page": 4,
+      "found_pages": [
+        4
+      ],
+      "matches": true
+    },
+    {
+      "heading": "1.2 Selected Application: Flood Tracker",
+      "reported_page": 4,
+      "found_pages": [
+        4
+      ],
+      "matches": true
+    },
+    {
+      "heading": "1.3 Alignment with Sustainable Development Goals",
+      "reported_page": 4,
+      "found_pages": [
+        4
+      ],
+      "matches": true
+    },
+    {
+      "heading": "1.4 IoT Edge Layer and Context Awareness",
+      "reported_page": 4,
+      "found_pages": [
+        4
+      ],
+      "matches": true
+    },
+    {
+      "heading": "1.5 Security Measures",
+      "reported_page": 6,
+      "found_pages": [
+        6
+      ],
+      "matches": true
+    },
+    {
+      "heading": "1.6 Functional and Non-Functional Requirements",
+      "reported_page": 6,
+      "found_pages": [
+        6
+      ],
+      "matches": true
+    },
+    {
+      "heading": "1.7 Real-Time Task Parameters (Ti, Ci, Di, Pi)",
+      "reported_page": 7,
+      "found_pages": [
+        7
+      ],
+      "matches": true
+    },
+    {
+      "heading": "2.0 Multi-Tasking Architecture and Concurrency Problem Review",
+      "reported_page": 8,
+      "found_pages": [
+        8
+      ],
+      "matches": true
+    },
+    {
+      "heading": "2.1 Multi-Process and Multi-Threaded Architecture",
+      "reported_page": 8,
+      "found_pages": [
+        8
+      ],
+      "matches": true
+    },
+    {
+      "heading": "2.2 Concurrency Problem Literature Review",
+      "reported_page": 11,
+      "found_pages": [
+        11
+      ],
+      "matches": true
+    },
+    {
+      "heading": "2.2.1 Member 1 \u2014 Race Conditions in Interrupt-Driven IoT Programs",
+      "reported_page": 11,
+      "found_pages": [
+        11
+      ],
+      "matches": true
+    },
+    {
+      "heading": "2.2.2 Member 2 \u2014 Priority Inversion in Real-Time Sensor-Network Queries",
+      "reported_page": 11,
+      "found_pages": [
+        11
+      ],
+      "matches": true
+    },
+    {
+      "heading": "2.2.3 Member 3 \u2014 Bug Patterns in Sensor Applications",
+      "reported_page": 11,
+      "found_pages": [
+        11
+      ],
+      "matches": true
+    },
+    {
+      "heading": "2.2.4 Member 4 \u2014 Data Races in TinyOS Applications",
+      "reported_page": 12,
+      "found_pages": [
+        12
+      ],
+      "matches": true
+    },
+    {
+      "heading": "2.3 Synthesis of Concurrency Problems and Synchronization Mechanisms",
+      "reported_page": 12,
+      "found_pages": [
+        12
+      ],
+      "matches": true
+    },
+    {
+      "heading": "2.4 Mapping of Interacting Concurrency Problems to the Architecture",
+      "reported_page": 13,
+      "found_pages": [
+        13
+      ],
+      "matches": true
+    },
+    {
+      "heading": "3.0 Literature Review and Comparative Evaluation of RTOS",
+      "reported_page": 13,
+      "found_pages": [
+        13
+      ],
+      "matches": true
+    },
+    {
+      "heading": "3.1 Literature Review of RTOS Architectures",
+      "reported_page": 13,
+      "found_pages": [
+        13
+      ],
+      "matches": true
+    },
+    {
+      "heading": "3.2 Comparative Evaluation Matrix",
+      "reported_page": 14,
+      "found_pages": [
+        14
+      ],
+      "matches": true
+    },
+    {
+      "heading": "3.3 Resolution of CP-A and CP-B Across the Three RTOSs",
+      "reported_page": 14,
+      "found_pages": [
+        14
+      ],
+      "matches": true
+    },
+    {
+      "heading": "4.0 QNX SIL Implementation and Timing Verification",
+      "reported_page": 15,
+      "found_pages": [
+        15
+      ],
+      "matches": true
+    },
+    {
+      "heading": "4.1 SIL Environment and Collaborative Implementation",
+      "reported_page": 15,
+      "found_pages": [
+        15
+      ],
+      "matches": true
+    },
+    {
+      "heading": "4.2 Baseline and QNX Resolution Experiments",
+      "reported_page": 15,
+      "found_pages": [
+        15
+      ],
+      "matches": true
+    },
+    {
+      "heading": "4.3 Timing Verification and Real-Time Analysis",
+      "reported_page": 17,
+      "found_pages": [
+        17
+      ],
+      "matches": true
+    },
+    {
+      "heading": "4.4 Fault-Injection and Integration Results",
+      "reported_page": 18,
+      "found_pages": [
+        18
+      ],
+      "matches": true
+    },
+    {
+      "heading": "5.0 Discussion",
+      "reported_page": 20,
+      "found_pages": [
+        20
+      ],
+      "matches": true
+    },
+    {
+      "heading": "5.1 Edge Sensing and Context Awareness",
+      "reported_page": 20,
+      "found_pages": [
+        20
+      ],
+      "matches": true
+    },
+    {
+      "heading": "5.2 IPC Security and RTOS Trade-offs",
+      "reported_page": 20,
+      "found_pages": [
+        20
+      ],
+      "matches": true
+    },
+    {
+      "heading": "5.3 Scheduling and Safety-Control Trade-offs",
+      "reported_page": 21,
+      "found_pages": [
+        21
+      ],
+      "matches": true
+    },
+    {
+      "heading": "5.4 Telemetry, Fault Injection and Timing Predictability",
+      "reported_page": 21,
+      "found_pages": [
+        21
+      ],
+      "matches": true
+    },
+    {
+      "heading": "6.0 Conclusion",
+      "reported_page": 21,
+      "found_pages": [
+        21
+      ],
+      "matches": true
+    },
+    {
+      "heading": "7.0 References, AI Usage Declaration and Author Contribution Matrix",
+      "reported_page": 22,
+      "found_pages": [
+        22
+      ],
+      "matches": true
+    },
+    {
+      "heading": "7.1 References",
+      "reported_page": 22,
+      "found_pages": [
+        22
+      ],
+      "matches": true
+    },
+    {
+      "heading": "7.2 AI Usage Declaration",
+      "reported_page": 23,
+      "found_pages": [
+        23
+      ],
+      "matches": true
+    },
+    {
+      "heading": "7.3 Author Contribution Matrix",
+      "reported_page": 23,
+      "found_pages": [
+        23
+      ],
+      "matches": true
+    },
+    {
+      "heading": "Appendices",
+      "reported_page": 25,
+      "found_pages": [
+        24,
+        25
+      ],
+      "matches": true
+    },
+    {
+      "heading": "Appendix A. Build and Execution Instructions",
+      "reported_page": 25,
+      "found_pages": [
+        25
+      ],
+      "matches": true
+    },
+    {
+      "heading": "Appendix B. QNX Logs and Timing Measurements",
+      "reported_page": 25,
+      "found_pages": [
+        25
+      ],
+      "matches": true
+    },
+    {
+      "heading": "Appendix C. System Profiler Traces and Screenshots",
+      "reported_page": 29,
+      "found_pages": [
+        29
+      ],
+      "matches": true
+    },
+    {
+      "heading": "Appendix D. Git Contribution Evidence",
+      "reported_page": 32,
+      "found_pages": [
+        3,
+        32
+      ],
+      "matches": true
+    },
+    {
+      "heading": "Appendix E. Requirements Traceability",
+      "reported_page": 33,
+      "found_pages": [
+        3,
+        33
+      ],
+      "matches": true
+    },
+    {
+      "heading": "Appendix F. Submission Compliance and Evidence Limits",
+      "reported_page": 33,
+      "found_pages": [
+        3,
+        33
+      ],
+      "matches": true
+    }
+  ],
+  "toc_mismatches": [],
+  "overflow": [],
+  "figure_pages": [
+    {
+      "page": 10,
+      "captions": [
+        "Figure 2.1."
+      ],
+      "images": 1
+    },
+    {
+      "page": 16,
+      "captions": [
+        "Figure 4.1."
+      ],
+      "images": 1
+    },
+    {
+      "page": 17,
+      "captions": [
+        "Figure 4.2."
+      ],
+      "images": 1
+    },
+    {
+      "page": 18,
+      "captions": [
+        "Figure 4.3."
+      ],
+      "images": 1
+    },
+    {
+      "page": 29,
+      "captions": [
+        "Figure C.1."
+      ],
+      "images": 1
+    },
+    {
+      "page": 30,
+      "captions": [
+        "Figure C.2.",
+        "Figure C.3."
+      ],
+      "images": 2
+    },
+    {
+      "page": 31,
+      "captions": [
+        "Figure C.4.",
+        "Figure C.5."
+      ],
+      "images": 2
+    },
+    {
+      "page": 32,
+      "captions": [
+        "Figure C.6.",
+        "Figure C.7."
+      ],
+      "images": 2
+    }
+  ],
+  "footers": [
+    {
+      "page": 1,
+      "spans": [
+        {
+          "text": "1 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "spans": [
+        {
+          "text": "2 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 3,
+      "spans": [
+        {
+          "text": "3 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 4,
+      "spans": [
+        {
+          "text": "4 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 5,
+      "spans": [
+        {
+          "text": "5 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 6,
+      "spans": [
+        {
+          "text": "6 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 7,
+      "spans": [
+        {
+          "text": "7 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 8,
+      "spans": [
+        {
+          "text": "8 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 9,
+      "spans": [
+        {
+          "text": "9 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 10,
+      "spans": [
+        {
+          "text": "10 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 11,
+      "spans": [
+        {
+          "text": "11 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 12,
+      "spans": [
+        {
+          "text": "12 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 13,
+      "spans": [
+        {
+          "text": "13 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 14,
+      "spans": [
+        {
+          "text": "14 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 15,
+      "spans": [
+        {
+          "text": "15 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 16,
+      "spans": [
+        {
+          "text": "16 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 17,
+      "spans": [
+        {
+          "text": "17 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 18,
+      "spans": [
+        {
+          "text": "18 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 19,
+      "spans": [
+        {
+          "text": "19 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 20,
+      "spans": [
+        {
+          "text": "20 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 21,
+      "spans": [
+        {
+          "text": "21 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 22,
+      "spans": [
+        {
+          "text": "22 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 23,
+      "spans": [
+        {
+          "text": "23 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 24,
+      "spans": [
+        {
+          "text": "24 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 25,
+      "spans": [
+        {
+          "text": "25 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 26,
+      "spans": [
+        {
+          "text": "26 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 27,
+      "spans": [
+        {
+          "text": "27 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 28,
+      "spans": [
+        {
+          "text": "28 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 29,
+      "spans": [
+        {
+          "text": "29 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 30,
+      "spans": [
+        {
+          "text": "30 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 31,
+      "spans": [
+        {
+          "text": "31 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 32,
+      "spans": [
+        {
+          "text": "32 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 33,
+      "spans": [
+        {
+          "text": "33 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    },
+    {
+      "page": 34,
+      "spans": [
+        {
+          "text": "34 ",
+          "font": "TimesNewRomanPSMT",
+          "size": 10.0
+        }
+      ]
+    }
+  ],
+  "font_character_counts": [
+    {
+      "font": "TimesNewRomanPSMT",
+      "size": 12.0,
+      "characters": 60086
+    },
+    {
+      "font": "TimesNewRomanPSMT",
+      "size": 10.5,
+      "characters": 13648
+    },
+    {
+      "font": "TimesNewRomanPS-BoldItal",
+      "size": 10.0,
+      "characters": 3484
+    },
+    {
+      "font": "TimesNewRomanPS-BoldMT",
+      "size": 12.0,
+      "characters": 1421
+    },
+    {
+      "font": "TimesNewRomanPS-BoldMT",
+      "size": 14.0,
+      "characters": 1334
+    },
+    {
+      "font": "TimesNewRomanPS-BoldMT",
+      "size": 16.0,
+      "characters": 348
+    },
+    {
+      "font": "TimesNewRomanPSMT",
+      "size": 10.0,
+      "characters": 93
+    },
+    {
+      "font": "TimesNewRomanPS-BoldMT",
+      "size": 20.0,
+      "characters": 79
+    },
+    {
+      "font": "TimesNewRomanPSMT",
+      "size": 16.0,
+      "characters": 72
+    },
+    {
+      "font": "TimesNewRomanPSMT",
+      "size": 18.0,
+      "characters": 38
+    },
+    {
+      "font": "ArialMT",
+      "size": 11.0,
+      "characters": 35
+    },
+    {
+      "font": "TimesNewRomanPS-BoldMT",
+      "size": 22.0,
+      "characters": 19
+    },
+    {
+      "font": "Arial-BoldMT",
+      "size": 11.0,
+      "characters": 8
+    },
+    {
+      "font": "ArialMT",
+      "size": 12.0,
+      "characters": 6
+    },
+    {
+      "font": "MS-PMincho",
+      "size": 12.0,
+      "characters": 1
+    }
+  ]
+}

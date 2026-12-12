@@ -1,135 +1,47 @@
-# QNX setup and production integration guide
+# Installation and execution
 
-## Verified source and result
+## Requirements
+QNX SDP 8.0, qcc x86_64, GNU make, OpenSSH/SCP, Python 3, and QNX Toolkit or Momentics System Profiler. Use a QNX 8.0 VirtualBox VM with 1 vCPU and 1024 MiB RAM to match formal experiments. SDK and VM images are not bundled.
 
-Production C sources were built from merged main revision 02b457d75e51c9261df205dfbc915c977c62bcb3 (QNX x86_64, QNX SDP 8.0, C11, -Wall -Wextra -Werror). A fresh forced full build completed with exit code 0. P3 QNX regression output and full-system raw evidence are in the external P3_Final_Handoff_Package.
+Configure host-only networking: Windows 192.168.56.1 and guest 192.168.56.101, adjusted to your network. Verify SSH and pin the guest host key. Allow inbound UDP 5005 on the host-only interface.
 
-The formal-duration normal Mode C run used a 10-second warm-up followed by 60 seconds of measurement. The analyzer counted 600 sensor samples in the measured interval. All three production QNX processes exited with status 0. At broker shutdown it reported 892 accepted implemented requests, zero rejected requests, zero terminal errors, zero queue drops and zero log drops. P1 reported 820 accepted sensor transmissions across its longer process lifetime; the sensor process was deliberately kept alive through the measured interval and startup margin. P4 sent 70 UDP packets with zero failures. QNX thread logs show the expected priorities and policies, and the broker recorded sensor priority 15 and telemetry priority 10.
+```powershell
+python -m pip install -r host/requirements.txt
+```
 
-Complementary production runs exercised the P4 bad-message harness (all eight rejection codes, including ACTUATE to E_POLICY), the P1/P2 flash actuator, registered asynchronous anomaly delivery, and Dashboard NO DATA, CURRENT DATA and STALE DATA states. These were short feature checks; they are not extra 60-second experiments.
+## Demonstration tokens
+The shared configuration was confirmed and distributed during P3 integration. Actual values are private and excluded. For an independent installation choose four distinct nonzero uint32 test values. Create a private PowerShell file outside this package assigning the environment variables FLOOD_TOKEN_SENSOR, FLOOD_TOKEN_ACTUATOR, FLOOD_TOKEN_TELEMETRY and FLOOD_TOKEN_HARNESS. Create a matching QNX environment file exporting exactly the same names and numeric values. Replace the placeholders in docs/p3-demo-tokens.example.env privately. The Makefile maps the sensor token to P1_SENSOR_TOKEN_VALUE. Load the matching set before build and runtime. Never include private configuration in Git or evidence. Static tokens are SIL demonstration authentication, not production cryptography.
 
-Technical Mode C integration is verified with actual production modules and the Windows Dashboard. The local demo token set has not been approved by all group members; group-token approval remains pending, so these runs are not labelled as the formally approved group experiment. P1 and P2 confirmed MSG_ALERT and MSG_HEARTBEAT are reserved for future use and need no broker application handlers. P1 anomaly notification uses PULSE_ANOMALY and PULSE_ANOMALY_SEQ; P2's watchdog monitors sensor_node threads with wd_kick() and atomic counters, while the local P1 alarm path remains independent of the broker and telemetry. The broker retains the source ACL and ENOTSUP behavior without committing accepted, replay or sensor state. P3-05 is PASS for its specified access-policy criteria. The fifteen formal L4 runs remain unperformed and are P4's responsibility.
+## Build and deployment
+Open a QNX SDP command shell (initialize <QNX_SDP>/qnxsdp-env.bat on Windows), enter the extracted package directory and load the private environment. Run `make --silent all`. Compiler: `qcc -Vgcc_ntox86_64 -std=c11 -Wall -Wextra -Werror`. Output: build/common-v1. Silent compilation prevents echoing token macros.
 
-## Verified machine setup
+Create /tmp/flood on the guest, then copy build/common-v1 and scripts to it using SCP. Preserve the scripts directory hierarchy and normalize shell scripts to LF before transfer. Copy the private runtime environment separately, chmod it 600, and source it on QNX:
 
-- Windows repository: C:\Users\SCSM11\Documents\UTM used\Y3S1\Y3S1 Ubiquitous Computing\Assignment\flood-detection-qnx
-- QNX SDP: C:\Users\SCSM11\qnx800
-- QNX 8.0 x86_64 VirtualBox guest: floodqnx, 1 vCPU, 1024 MiB, Host-Only network
-- Host-only address: 192.168.56.1; QNX guest: root@192.168.56.101
-- SSH uses the existing pinned host key and StrictHostKeyChecking. Do not disable host-key checking.
-
-## Load the private local demo-token configuration
-
-The existing private files are outside Git:
-
-- PowerShell build configuration: %LOCALAPPDATA%\P3FloodDemo\p3-demo-tokens.local.ps1
-- QNX runtime configuration: %LOCALAPPDATA%\P3FloodDemo\p3-demo-tokens.local.env
-
-The four values are distinct nonzero uint32 values. The PowerShell and QNX files match, and the Makefile maps FLOOD_TOKEN_SENSOR to P1_SENSOR_TOKEN_VALUE. Group approval is still pending. Use these files only for private SIL verification until the group confirms the values. Do not print their contents, paste values into a command line, or commit them.
-
-Load the values in PowerShell and build:
-
-~~~
-$repo = 'C:\Users\SCSM11\Documents\UTM used\Y3S1\Y3S1 Ubiquitous Computing\Assignment\flood-detection-qnx'
-Set-Location -LiteralPath $repo
-$tokenConfig = Join-Path $env:LOCALAPPDATA 'P3FloodDemo\p3-demo-tokens.local.ps1'
-. $tokenConfig
-cmd.exe /d /c 'call C:\Users\SCSM11\qnx800\qnxsdp-env.bat && make -B --silent all'
-~~~
-
-The build uses QNX qcc with the Makefile's C11 and warning-as-error flags. The silent build avoids echoing token macro values in compiler command lines. A fresh build from the reviewed production source revision passed.
-
-To stage the runtime file on the VM, prepare the existing pinned SSH settings, then:
-
-~~~
-$cfg = Join-Path $env:TEMP 'p3-qnx-ssh-config'
-$target = 'root@192.168.56.101'
-$tokenEnv = Join-Path $env:LOCALAPPDATA 'P3FloodDemo\p3-demo-tokens.local.env'
-scp -F $cfg $tokenEnv ($target + ':/tmp/p3-demo-tokens.local.env')
-ssh -F $cfg $target 'chmod 600 /tmp/p3-demo-tokens.local.env'
-~~~
-
-In the QNX shell, load it before starting production processes:
-
-~~~
+```sh
 set -a
-. /tmp/p3-demo-tokens.local.env
+. /path/to/private-tokens.env
 set +a
-~~~
+chmod +x /tmp/flood/common-v1/*
+export APP_DIR=/tmp/flood/common-v1 RUN_ROOT=/tmp/flood/logs
+export HOST_IP=192.168.56.1 HOST_PORT=5005
+export VM_CPUS=1 VM_RAM_MB=1024 VM_NETWORK=host-only QNX_VERSION=8.0
+export GIT_COMMIT=eae873759a20a81e16e6b428674c14fb59cd70ba
+export TOKEN_SOURCE=group-agreed-demo
+```
 
-The public placeholder-only template is docs/p3-demo-tokens.example.env. Do not source that template until each placeholder has been replaced privately. Static tokens are demonstration authentication only; they do not encrypt data or provide a cryptographic MAC.
+Start the Windows dashboard: `python host/dashboard.py --bind=0.0.0.0 --port=5005 --silence-timeout=3`.
 
-## QNX regression and deployment
+```sh
+export DURATION=5 WARMUP=0
+sh /tmp/flood/scripts/run_experiment.sh resolution normal 1
+```
 
-Prepare the QNX test target and SSH config used by the runner:
+The runner starts broker, sensor_node and telemetry in that order and cleans up its own processes. The dashboard is monitoring only.
 
-~~~
-$env:QNX_TEST_TARGET = 'root@192.168.56.101'
-$env:QNX_TEST_SSH_CONFIG = Join-Path $env:TEMP 'p3-qnx-ssh-config'
-@('Host *','    MACs hmac-sha2-256','    StrictHostKeyChecking yes') |
-    Set-Content -LiteralPath $env:QNX_TEST_SSH_CONFIG -Encoding ascii
-~~~
+## Experiments
+Formal concurrency runs: DURATION=60, WARMUP=10, seed 42. Run baseline, pi_only and resolution with cpa_controlled, and baseline/resolution with flood_rise; replicate indices 1, 2, 3. Fault runs: DURATION=30, normally WARMUP=5; stall_sampler uses zero warm-up. Existing scenarios include cpu_hog, bad_msg, burst, kill_broker, kill_telemetry and stall_sampler. Host-down requires recording host shutdown and recovery times. Preserve the existing script workloads.
 
-Then run the QNX regression suite:
+## Trace capture and analysis
+The runner invokes tracelogger; verify the QNX utility is available. Open genuine .kev files in System Profiler. Retrieve run directories by SCP. Analyse concurrency runs with `python host/analyze.py demo/results/formal_raw --output analysis-output --warmup 10`. Analyse fault runs separately with their recorded warm-up, including zero for stall_sampler. Preserve run_info.txt, identifiers, source revisions and raw logs.
 
-~~~
-cmd.exe /d /c 'call C:\Users\SCSM11\qnx800\qnxsdp-env.bat && make test'
-~~~
-
-For production deployment, copy the three binaries from build/common-v1 to the QNX VM. Preserve executable permissions on QNX. QNX-target binaries must run on QNX, not on Windows.
-
-The Windows checkout may contain CRLF line endings. Before copying scripts to QNX, create LF-normalized staging copies; QNX sh rejects CRLF. Example PowerShell conversion:
-
-~~~
-$source = [IO.File]::ReadAllText((Join-Path $repo 'scripts\run_experiment.sh'))
-$source = $source.Replace(([string][char]13 + [string][char]10), [string][char]10)
-[IO.File]::WriteAllText((Join-Path $env:TEMP 'run_experiment.sh'), $source, [Text.Encoding]::ASCII)
-~~~
-
-Normalize scripts/env.sh the same way. Do not change the experimental warm-up or measured duration. Set the run metadata to the actual source revision, VM configuration and token approval status.
-
-## Run the production Dashboard and Mode C
-
-Start the Windows production Dashboard in a separate PowerShell window:
-
-~~~
-Set-Location -LiteralPath $repo
-python host/dashboard.py --bind=0.0.0.0 --port=5005 --silence-timeout=3
-~~~
-
-The Dashboard is a console application. Keep its window open for the QNX run. Confirm that the selected UDP port is available and that Windows Firewall permits the Host-Only interface.
-
-On QNX, after staging the production binaries and LF-normalized scripts, source the private runtime file and set the run environment. The production runner starts the broker, P1/P2 sensor_node, and P4 telemetry client in that order:
-
-~~~
-export APP_DIR=/tmp/flood-demo/build/common-v1
-export RUN_ROOT=/tmp/flood-demo/logs
-export HOST_IP=192.168.56.1
-export HOST_PORT=5005
-export DURATION=60
-export WARMUP=10
-export VM_CPUS=1
-export VM_RAM_MB=1024
-export VM_NETWORK=host-only
-export QNX_VERSION=8.0.0
-export TOKEN_SOURCE=local-private-demo-not-group-approved
-export GIT_COMMIT=02b457d75e51c9261df205dfbc915c977c62bcb3
-sh /tmp/flood-demo/scripts/run_experiment.sh resolution normal 1
-~~~
-
-The runner records process durations and the measurement window. It leaves sensor_node alive through the telemetry RUN_START, 10-second warm-up and 60-second measurement, including its bounded startup wait. It performs bounded cleanup of the processes it started. Do not run the P3 diagnostic monitor alongside production P4 telemetry because they would share the telemetry source sequence.
-
-For the final production status check, the same QNX Dashboard packets contained the original sample timestamp and a sensor_state. The Dashboard displayed NO DATA before the first accepted sample, CURRENT DATA while samples were fresh, STALE DATA after sample age exceeded 500 ms, and an asynchronous anomaly row. A pulse-only anomaly row reports AGE UNKNOWN because the pulse does not carry the source sample timestamp; later periodic snapshots carry the authoritative sensor freshness.
-
-## Evidence and limits
-
-External evidence is under P3_Final_Handoff_Package/evidence-final-integration. It includes:
-
-- make-all-final-main-02b457d.txt and p3-qnx-regression-current-main.txt
-- analyzer-regression.txt and analysis-normal/analysis_summary.json
-- QNX raw logs and traces under qnx-full-system
-- production bad-message, flash and Dashboard status-cycle logs
-
-The two retired long-form repository documents were preserved in the external package under archive: P3_TRACEABILITY_ARCHIVE_31d359b.md and INTEGRATION_CONTRACTS_ARCHIVE_31d359b.md. ARCHIVE_MANIFEST.json records their source revision and SHA-256 checksums. Current shared interfaces remain in docs/P3_TELEMETRY_INTERFACE.md, docs/P3_EVENT_INTERFACE.md and docs/P3_TOKEN_CONFIGURATION.md.
-
-The 60-second normal run is the formal-duration Mode C execution. Short bad-message and lifecycle runs are complementary checks. They are not repeated formal L4 experiments. The current evidence uses private demo tokens whose group approval is pending. No hardware behavior or mathematically proven WCET follows from a QNX SIL observation.
+CPU execution, elapsed processing, response latency, sampling intervals and watchdog reaction are different metrics. Process-lifetime counters do not equal measurement-window counts. See [formal results](../demo/results/FORMAL_RESULTS.md), [IPC contracts](IPC_INTERFACE.md) and [evidence index](../evidence/INDEX.md). Completed experiments need not be rerun for packaging.

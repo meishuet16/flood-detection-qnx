@@ -1,0 +1,3 @@
+REPLACEMENT_READY
+EVENT_RECEIVED expected=1400 code=1 actual=1400
+PASS replacement on a distinct broker connection received only current data

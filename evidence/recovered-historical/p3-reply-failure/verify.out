@@ -1,0 +1,3 @@
+CASE accepted_update_survives_missing_reply expected=accepted_once actual=accepted_once PASS
+REPLY_FAILURE_STATE accepted=3 rejected=1 duplicate=1 latest_seq=1 latest_level=1234 high_sensor=1
+CASE resend_after_missing_ack expected=E_REPLAY actual=E_REPLAY PASS

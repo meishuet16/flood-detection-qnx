@@ -1,0 +1,8 @@
+ts_ns,module,thread,event,seq,value1,value2,note
+3014816485161,"broker","server","MSG_RX",0,12,12,"received"
+3014816640844,"broker","server","MSG_RX",0,1,1,"received"
+3014816654621,"broker","server","MSG_RX",0,256,300,"received"
+3014816659640,"broker","server","MSG_RX",0,2,2,"received"
+3014816664399,"broker","server","MSG_RX",0,64,64,"received"
+3014816680817,"broker","server","PULSE",0,1,2600,"no application action"
+3014816683486,"broker","server","DISCONNECT",0,65537,0,"kernel disconnect"

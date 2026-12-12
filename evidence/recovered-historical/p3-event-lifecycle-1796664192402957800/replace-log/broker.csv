@@ -1,0 +1,7 @@
+ts_ns,module,thread,event,seq,value1,value2,note
+29706889582961,"broker","server","MSG_RX",1,64,64,"worker=1 rcvid=4611686022722355201 policy=1 priority=15 scoid=65537 kind=5 src=3 pid=73142297 uid=0 peer_error=0"
+29706889693702,"broker","server","MSG_OK",1,3,0,"src=3 code=0 reason=accepted pid=73142297 uid=0 peer_error=0"
+29706889705890,"broker","server","TIMING",1,126118,129547,"lock_ns=120 priority=15 kind=5 src=3"
+29706889720437,"broker","server","MSG_RX",1,64,64,"worker=1 rcvid=4611967497699065857 policy=1 priority=15 scoid=65537 kind=1 src=1 pid=73142297 uid=0 peer_error=0"
+29706889727846,"broker","server","MSG_OK",1,1,0,"src=1 code=0 reason=accepted pid=73142297 uid=0 peer_error=0"
+29706889730805,"broker","server","TIMING",1,13578,13307,"lock_ns=30 priority=15 kind=1 src=1"

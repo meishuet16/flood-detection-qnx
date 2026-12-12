@@ -1,0 +1,78 @@
+Dashboard listening on 192.168.56.1:5005 (UDP). Ctrl+C to stop.
+[18:14:01] sensor=CURRENT DATA risk=CRITICAL  level=2546 mm      accepted=575 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546 mm *
+  mean=1788 mm  max=2546 mm  rise=30 mm/s
+  reject codes: none  packet=55
+[18:14:02] sensor=CURRENT DATA risk=CRITICAL  level=2568 mm      accepted=585 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2568 mm  @
+  mean=1803 mm  max=2568 mm  rise=29 mm/s
+  reject codes: none  packet=56
+[18:14:03] sensor=CURRENT DATA risk=CRITICAL  level=2611 mm      accepted=596 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2611 mm  -@
+  mean=1818 mm  max=2611 mm  rise=30 mm/s
+  reject codes: none  packet=57
+[18:14:04] sensor=CURRENT DATA risk=CRITICAL  level=2646 mm      accepted=608 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2646 mm  .+@
+  mean=1833 mm  max=2646 mm  rise=30 mm/s
+  reject codes: none  packet=58
+[18:14:05] sensor=CURRENT DATA risk=CRITICAL  level=2673 mm      accepted=619 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2673 mm  .=#@
+  mean=1848 mm  max=2673 mm  rise=30 mm/s
+  reject codes: none  packet=59
+[18:14:06] sensor=CURRENT DATA risk=CRITICAL  level=2700 mm      accepted=630 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2700 mm  .-+#@
+  mean=1863 mm  max=2700 mm  rise=30 mm/s
+  reject codes: none  packet=60
+[18:14:07] sensor=CURRENT DATA risk=CRITICAL  level=2738 mm      accepted=641 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2738 mm  .-=+#@
+  mean=1878 mm  max=2738 mm  rise=30 mm/s
+  reject codes: none  packet=61
+[18:14:08] sensor=CURRENT DATA risk=CRITICAL  level=2777 mm      accepted=652 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2777 mm   :-=*#@
+  mean=1893 mm  max=2777 mm  rise=30 mm/s
+  reject codes: none  packet=62
+[18:14:09] sensor=CURRENT DATA risk=CRITICAL  level=2784 mm      accepted=663 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2784 mm   :-=+#%@
+  mean=1908 mm  max=2784 mm  rise=30 mm/s
+  reject codes: none  packet=63
+[18:14:10] sensor=CURRENT DATA risk=CRITICAL  level=2800 mm      accepted=674 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2800 mm   :-=+*%%@
+  mean=1938 mm  max=2800 mm  rise=29 mm/s
+  reject codes: none  packet=64
+[18:14:11] sensor=CURRENT DATA risk=CRITICAL  level=2790 mm      accepted=684 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2800 mm   :-=+*%%@%
+  mean=1967 mm  max=2800 mm  rise=28 mm/s
+  reject codes: none  packet=65
+[18:14:12] sensor=CURRENT DATA risk=CRITICAL  level=2795 mm      accepted=696 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2800 mm   :-=+*%%@%%
+  mean=1995 mm  max=2800 mm  rise=28 mm/s
+  reject codes: none  packet=66
+[18:14:13] sensor=CURRENT DATA risk=CRITICAL  level=2799 mm      accepted=707 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2800 mm   :-=+*%%@%%%
+  mean=2023 mm  max=2800 mm  rise=28 mm/s
+  reject codes: none  packet=67
+[18:14:14] sensor=CURRENT DATA risk=CRITICAL  level=2805 mm      accepted=718 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2805 mm   :-=+*%%%%%%@
+  mean=2051 mm  max=2805 mm  rise=27 mm/s
+  reject codes: none  packet=68
+[18:14:15] sensor=CURRENT DATA risk=CRITICAL  level=2804 mm      accepted=729 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2805 mm   :-=+*%%%%%%@%
+  mean=2078 mm  max=2805 mm  rise=27 mm/s
+  reject codes: none  packet=69
+[18:14:16] sensor=CURRENT DATA risk=CRITICAL  level=2799 mm      accepted=740 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2805 mm   :-=+*%%%%%%@%%
+  mean=2105 mm  max=2805 mm  rise=26 mm/s
+  reject codes: none  packet=70
+[18:14:17] sensor=CURRENT DATA risk=CRITICAL  level=2798 mm      accepted=751 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2805 mm   :-=+*%%%%%%@%%%
+  mean=2131 mm  max=2805 mm  rise=26 mm/s
+  reject codes: none  packet=71
+[18:14:18] sensor=CURRENT DATA risk=CRITICAL  level=2794 mm      accepted=762 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2805 mm   :-=+*%%%%%%@%%%%
+  mean=2156 mm  max=2805 mm  rise=25 mm/s
+  reject codes: none  packet=72
+[18:14:19] sensor=CURRENT DATA risk=CRITICAL  level=2791 mm      accepted=773 rejected=0 queue=1/64 drops=0
+  1-minute water level: 2546..2805 mm   :-=+*%%%%%%@%%%%%
+  mean=2181 mm  max=2805 mm  rise=25 mm/s
+  reject codes: none  packet=73
+UDP status: STALE DATA LINK (no valid packet for 3.0 s)

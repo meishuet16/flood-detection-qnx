@@ -1,0 +1,363 @@
+diff --git a/Makefile b/Makefile
+index c2f36ce..85614eb 100644
+--- a/Makefile
++++ b/Makefile
+@@ -10,7 +10,7 @@ OUT := build/common-v1
+ CPPFLAGS += -D_QNX_SOURCE -Icommon -Isensor_node
+ CFLAGS += -Vgcc_ntox86_64 -std=c11 -Wall -Wextra -Werror
+ HEADERS := $(wildcard common/*.h)
+-COMMON := common/crc32.c common/rt_util.c common/tlog.c
++COMMON := common/supp_timing.c common/crc32.c common/rt_util.c common/tlog.c
+ SENSOR := sensor_node/main.c sensor_node/p1_options.c sensor_node/p1_runtime.c sensor_node/sampler.c sensor_node/ringbuf.c sensor_node/fusion.c sensor_node/p1_sensor_logic.c sensor_node/p1_cpb.c sensor_node/p1_anomaly.c sensor_node/p1_cpa_sync.c sensor_node/p1_uplink_adapter.c sensor_node/p1_log.c sensor_node/uplink.c sensor_node/shared_state.c sensor_node/actuator.c sensor_node/watchdog.c sensor_node/cpa_test.c
+ BROKER := broker/events.c broker/broker.c broker/validate.c broker/policy.c broker/state.c
+ TELEMETRY := telemetry/telemetry.c telemetry/bridge.c telemetry/harness.c
+diff --git a/common/supp_clock.c b/common/supp_clock.c
+new file mode 100644
+index 0000000..e336609
+--- /dev/null
++++ b/common/supp_clock.c
+@@ -0,0 +1,3 @@
++#include <stdio.h>
++#include <time.h>
++int main(void) { struct timespec t; if(clock_gettime(CLOCK_MONOTONIC,&t)) return 1; printf("%llu\n",(unsigned long long)t.tv_sec*1000000000ULL+(unsigned long long)t.tv_nsec); return 0; }
+diff --git a/common/supp_timing.c b/common/supp_timing.c
+new file mode 100644
+index 0000000..a303340
+--- /dev/null
++++ b/common/supp_timing.c
+@@ -0,0 +1,35 @@
++/* Measurement-only, isolated from the production branch. No hot-path I/O. */
++#include "supp_timing.h"
++#include <time.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <pthread.h>
++#include <unistd.h>
++#include <errno.h>
++#define CAP 8192u
++typedef struct { const char *name; uint32_t seq; uint64_t begin,end,cpu,release; } row_t;
++static _Thread_local row_t rows[CAP];
++static _Thread_local unsigned used, dropped;
++static uint64_t clock_ns(clockid_t id) { int saved=errno; struct timespec t; int e=clock_gettime(id,&t); errno=saved; if(e) return 0; return (uint64_t)t.tv_sec*1000000000ULL+(uint64_t)t.tv_nsec; }
++uint64_t supp_now(void) { return clock_ns(CLOCK_MONOTONIC); }
++supp_mark_t supp_begin(uint32_t seq,uint64_t release) { supp_mark_t m; m.wall=supp_now(); m.cpu=clock_ns(CLOCK_THREAD_CPUTIME_ID); m.seq=seq; m.release=release?release:m.wall; return m; }
++void supp_end(const char *task,supp_mark_t m) {
++ uint64_t cpu=clock_ns(CLOCK_THREAD_CPUTIME_ID),end=supp_now();
++ if(used==CAP) { ++dropped; return; }
++ rows[used++]=(row_t){task,m.seq,m.wall,end,(m.cpu&&cpu>=m.cpu)?cpu-m.cpu:0,m.release};
++}
++void supp_span(const char *metric,uint32_t seq,uint64_t begin,uint64_t end) {
++ if(used==CAP) { ++dropped; return; }
++ rows[used++]=(row_t){metric,seq,begin,end,0,begin};
++}
++void supp_flush(const char *role) {
++ const char *dir=getenv("SUPP_DIR"); char path[512]; FILE *f;
++ if(!dir) return;
++ int n=snprintf(path,sizeof(path),"%s/%s-%ld-%lu.csv",dir,role,(long)getpid(),(unsigned long)pthread_self());
++ if(n<0||(size_t)n>=sizeof(path)) return;
++ f=fopen(path,"w"); if(!f) { perror("supp_flush"); return; }
++ fprintf(f,"metric,seq,start_ns,end_ns,cpu_ns,release_ns\n");
++ for(unsigned i=0;i<used;++i) { row_t *r=&rows[i]; fprintf(f,"%s,%u,%llu,%llu,%llu,%llu\n",r->name,r->seq,(unsigned long long)r->begin,(unsigned long long)r->end,(unsigned long long)r->cpu,(unsigned long long)r->release); }
++ fprintf(stderr,"SUPP_FLUSH role=%s samples=%u dropped=%u\n",role,used,dropped);
++ fclose(f);
++}
+diff --git a/common/supp_timing.h b/common/supp_timing.h
+new file mode 100644
+index 0000000..ccda618
+--- /dev/null
++++ b/common/supp_timing.h
+@@ -0,0 +1,10 @@
++#ifndef SUPP_TIMING_H
++#define SUPP_TIMING_H
++#include <stdint.h>
++typedef struct { uint64_t wall, cpu, release; uint32_t seq; } supp_mark_t;
++uint64_t supp_now(void);
++supp_mark_t supp_begin(uint32_t seq, uint64_t release);
++void supp_end(const char *task, supp_mark_t mark);
++void supp_span(const char *metric, uint32_t seq, uint64_t begin, uint64_t end);
++void supp_flush(const char *role);
++#endif
+diff --git a/sensor_node/actuator.c b/sensor_node/actuator.c
+index 183504a..73b4447 100644
+--- a/sensor_node/actuator.c
++++ b/sensor_node/actuator.c
+@@ -1,3 +1,4 @@
++#include "supp_timing.h"
+ /* Owner: P2. Hard real-time actuator (P2-03 .. P2-07).
+  *
+  * Highest SCHED_FIFO priority (30). Waits on the alarm_state condition
+@@ -166,6 +167,7 @@ void *actuator_thread(void *arg)
+ 
+         shared_state_wait(&state, last_ver);
+         if (state.version == last_ver) continue; /* timeout: check stop */
++        supp_mark_t sm=supp_begin(state.seq,state.sample_ts_ns);
+         c0 = ClockCycles();
+         wake_ts = now_ns();
+         last_ver = state.version;
+@@ -174,6 +176,7 @@ void *actuator_thread(void *arg)
+         changed = memcmp(&next, &current, sizeof(next)) != 0;
+         if (changed) apply(&next);
+         out_ts = now_ns();
++        supp_end(state.risk==RISK_DEGRADED?"actuator_degraded":"actuator",sm);
+         exec_ns = (uint64_t)((double)(ClockCycles() - c0) * ns_per_cycle);
+         current = next;
+         record_exec(&stats, exec_ns);
+@@ -221,6 +224,7 @@ void *actuator_thread(void *arg)
+         }
+     }
+ 
++    supp_flush("actuator");
+     print_summary(&stats);
+     return NULL;
+ }
+diff --git a/sensor_node/fusion.c b/sensor_node/fusion.c
+index 2749535..125d074 100644
+--- a/sensor_node/fusion.c
++++ b/sensor_node/fusion.c
+@@ -1,3 +1,4 @@
++#include "supp_timing.h"
+ #include "app.h"
+ 
+ #include "p1_runtime.h"
+@@ -112,6 +113,7 @@ void *fusion_thread(void *argument)
+         } else {
+             received = rb_wait_next(&rec, &last_seq, &app->stop, &skipped);
+         }
++        supp_mark_t sm=supp_begin(received==0?rec.seq:0, received==0?rec.sample_ts_ns:0);
+         now_ns = monotonic_ns();
+ 
+         if (now_ns == 0u) {
+@@ -177,7 +179,9 @@ void *fusion_thread(void *argument)
+         }
+ 
+         wd_kick(WD_FUSION);
++        if(received==0) supp_end("fusion",sm);
+     }
++    supp_flush("fusion");
+     fprintf(stderr,
+             "FUSION_SUMMARY records=%llu skipped=%llu invalid=%llu\n",
+             (unsigned long long)records_processed,
+diff --git a/sensor_node/sampler.c b/sensor_node/sampler.c
+index 351cff3..b6375c6 100644
+--- a/sensor_node/sampler.c
++++ b/sensor_node/sampler.c
+@@ -1,3 +1,4 @@
++#include "supp_timing.h"
+ #include "app.h"
+ 
+ #include "p1_runtime.h"
+@@ -82,11 +83,13 @@ void *sampler_thread(void *argument)
+     memset(&timer_spec, 0, sizeof(timer_spec));
+     timer_spec.it_value.tv_nsec = (long)PERIOD_SAMPLER_NS;
+     timer_spec.it_interval.tv_nsec = (long)PERIOD_SAMPLER_NS;
++    uint64_t supp_arm = supp_now();
+     if (timer_settime(timer, 0, &timer_spec, NULL) == -1) {
+         p1_runtime_fail(errno);
+         (void)timer_delete(timer);
+         return NULL;
+     }
++    supp_span("sampler_arm_bracket",0,supp_arm,supp_now());
+     start_ns = monotonic_ns();
+     if (start_ns == 0u) {
+         p1_runtime_fail(errno == 0 ? EIO : errno);
+@@ -110,6 +113,7 @@ void *sampler_thread(void *argument)
+         if (pulse.code != PULSE_TIMER) {
+             continue;
+         }
++        supp_mark_t sm=supp_begin(seq+1u, supp_arm+(timer_ticks+1u+overrun_count)*PERIOD_SAMPLER_NS);
+         ++timer_ticks;
+         {
+             int overruns = timer_getoverrun(timer);
+@@ -180,9 +184,11 @@ void *sampler_thread(void *argument)
+             }
+             previous_sample_ns = sample_ns;
+             ++sample_count;
++            supp_end("sampler",sm);
+         }
+     }
+ 
++    supp_flush("sampler");
+     if (timer_created && timer_delete(timer) == -1) {
+         p1_runtime_fail(errno);
+     }
+diff --git a/sensor_node/uplink.c b/sensor_node/uplink.c
+index 0d2751c..9836091 100644
+--- a/sensor_node/uplink.c
++++ b/sensor_node/uplink.c
+@@ -1,3 +1,4 @@
++#include "supp_timing.h"
+ #include "app.h"
+ 
+ #include "p1_cpa_sync.h"
+@@ -146,8 +147,10 @@ static int send_record(uplink_stats_t *stats, const sensor_rec_t *record)
+         close_broker(stats, record->seq, error);
+         return 0;
+     }
++    uint64_t supp_ipc=supp_now();
+     send_result = MsgSend(stats->coid, &message, (int)sizeof(message),
+                           &reply, (int)sizeof(reply));
++    supp_span("uplink_ipc",record->seq,supp_ipc,supp_now());
+     ++stats->sent;
+     if (send_result == -1) {
+         int error = errno;
+@@ -355,14 +358,18 @@ void *uplink_thread(void *argument)
+             uint32_t skipped = 0u;
+             result = rb_wait_next(&record, &last_seq, &app->stop, &skipped);
+             if (result == 0) {
++                supp_mark_t sm=supp_begin(record.seq,record.sample_ts_ns);
+                 alarm_state_t alarm;
++                uint64_t supp_lock=supp_now();
+                 shared_state_get(&alarm);
++                supp_span("uplink_alarm_lock_scope",record.seq,supp_lock,supp_now());
+                 record.risk = alarm.risk;
+                 if (skipped != 0u) {
+                     p1_log_emit("uplink", "MSG_REJ", record.seq, skipped,
+                                 last_seq, "ring-buffer sequence gap");
+                 }
+                 (void)send_record(&stats, &record);
++                supp_end("uplink",sm);
+             }
+         }
+         if (result < 0) {
+@@ -372,6 +379,7 @@ void *uplink_thread(void *argument)
+         wd_kick(WD_UPLINK);
+     }
+ 
++    supp_flush("uplink");
+     if (has_held_record) {
+         (void)send_record(&stats, &held_record);
+     }
+diff --git a/sensor_node/watchdog.c b/sensor_node/watchdog.c
+index 909ff10..652e047 100644
+--- a/sensor_node/watchdog.c
++++ b/sensor_node/watchdog.c
+@@ -1,3 +1,4 @@
++#include "supp_timing.h"
+ /* Owner: P2. Liveness monitor for sampler / fusion / uplink (P2-08).
+  *
+  * Each monitored thread calls wd_kick() once per cycle (atomic add, no lock).
+@@ -115,6 +116,7 @@ void *watchdog_thread(void *arg)
+             break;
+         }
+         if (pulse.code != PULSE_TIMER) continue;
++        supp_mark_t sm=supp_begin((uint32_t)ticks+1,0);
+         start = now_ns();
+         ++ticks;
+ 
+@@ -153,10 +155,12 @@ void *watchdog_thread(void *arg)
+             fprintf(stderr, "WATCHDOG heartbeats recovered\n");
+         }
+ 
++        supp_end("watchdog",sm);
+         spent = now_ns() - start;
+         if (spent > exec_max_ns) exec_max_ns = spent;
+     }
+ 
++    supp_flush("watchdog");
+     fprintf(stderr, "WATCHDOG_SUMMARY ticks=%llu exec_max_ns=%llu budget_ns=1000000\n",
+             (unsigned long long)ticks, (unsigned long long)exec_max_ns);
+     p1_log_emit("watchdog", "WCET", 0u, (int64_t)exec_max_ns, (int64_t)ticks,
+diff --git a/telemetry/bridge.c b/telemetry/bridge.c
+index a04bee8..383b1fd 100644
+--- a/telemetry/bridge.c
++++ b/telemetry/bridge.c
+@@ -1,3 +1,4 @@
++#include "supp_timing.h"
+ #include "p4_telemetry.h"
+ 
+ #include "rt_util.h"
+@@ -19,6 +20,7 @@ int p4_queue_push(p4_runtime_t *runtime, const p4_dashboard_row_t *row)
+     int dropped = 0;
+     if (!runtime || !row) return -EINVAL;
+     queued = *row;
++    queued.supp_enqueue_ns=supp_now();
+     pthread_mutex_lock(&runtime->queue_mutex);
+     if (atomic_load(&runtime->stopping)) {
+         pthread_mutex_unlock(&runtime->queue_mutex);
+@@ -165,6 +167,8 @@ void *p4_bridge_main(void *argument)
+             atomic_store(&runtime->worker_error, -status);
+             break;
+         }
++        supp_mark_t sm=supp_begin(row.seq,row.supp_enqueue_ns);
++        supp_span("bridge_queue_scope",row.seq,row.supp_enqueue_ns,sm.wall);
+         int length = encode_json(&row, message, sizeof(message));
+         if (length < 0) {
+             atomic_fetch_add(&runtime->udp_failures, 1);
+@@ -175,6 +179,7 @@ void *p4_bridge_main(void *argument)
+         ssize_t sent = sendto(socket_fd, message, (size_t)length, 0,
+                               (const struct sockaddr *)&destination,
+                               sizeof(destination));
++        supp_end("bridge",sm);
+         if (sent == length) {
+             atomic_fetch_add(&runtime->udp_sent, 1);
+             (void)tlog_emit_at("bridge", "UDP_SENT", row.ts_ns,
+@@ -190,6 +195,7 @@ void *p4_bridge_main(void *argument)
+                                 "nonblocking send failed; no retry performed");
+         }
+     }
++    supp_flush("bridge");
+     (void)close(socket_fd);
+     return NULL;
+ }
+diff --git a/telemetry/p4_telemetry.h b/telemetry/p4_telemetry.h
+index 95e05fb..34b8663 100644
+--- a/telemetry/p4_telemetry.h
++++ b/telemetry/p4_telemetry.h
+@@ -25,6 +25,7 @@ enum {
+ typedef struct {
+     uint32_t seq;
+     uint32_t source_seq;
++    uint64_t supp_enqueue_ns; /* private, process-local measurement only */
+     uint64_t ts_ns;
+     uint64_t sample_ts_ns;
+     uint8_t risk;
+diff --git a/telemetry/telemetry.c b/telemetry/telemetry.c
+index 72c6b67..79eb15e 100644
+--- a/telemetry/telemetry.c
++++ b/telemetry/telemetry.c
+@@ -1,3 +1,4 @@
++#include "supp_timing.h"
+ #include "p4_telemetry.h"
+ 
+ #include "crc32.h"
+@@ -421,6 +422,7 @@ void *p4_aggregator_main(void *argument)
+         runtime->timer_channel = -1;
+         return NULL;
+     }
++    uint64_t supp_arm=supp_now(),supp_ticks=0;
+     error = rt_periodic_pulse(&timer, runtime->timer_pulse_coid,
+                               PRIO_TELEMETRY, PULSE_TIMER, PERIOD_TELEM_NS);
+     if (error) {
+@@ -431,6 +433,7 @@ void *p4_aggregator_main(void *argument)
+         return NULL;
+     }
+ 
++    supp_span("aggregator_arm_bracket",0,supp_arm,supp_now());
+     while (!atomic_load(&runtime->stopping)) {
+         struct _pulse pulse;
+         uint64_t timeout = 1500000000ULL;
+@@ -449,9 +452,13 @@ void *p4_aggregator_main(void *argument)
+         if (pulse.code == PULSE_SHUTDOWN) break;
+         if (pulse.code != PULSE_TIMER) continue;
+ 
++        ++supp_ticks; supp_mark_t sm=supp_begin((uint32_t)supp_ticks,supp_arm+supp_ticks*PERIOD_TELEM_NS);
++        uint64_t supp_query=supp_now();
+         flood_telemetry_reply_t snapshot;
+         error = p4_send_telemetry_query(runtime, &snapshot);
++        supp_span("aggregator_query",(uint32_t)supp_ticks,supp_query,supp_now());
+         if (error) {
++            supp_end("aggregator_failed",sm);
+             (void)tlog_emit("aggregator", "QUERY_FAIL", 0, error, 0,
+                             "snapshot unavailable; next timer tick retries");
+             continue;
+@@ -495,8 +502,10 @@ void *p4_aggregator_main(void *argument)
+                            snapshot.has_sensor ? p4_risk_name(snapshot.latest_sensor.risk) : "UNKNOWN");
+         queue_snapshot(runtime, &snapshot, mean, maximum,
+                        rise_rate, history_count);
++        supp_end("aggregator",sm);
+     }
+ 
++    supp_flush("aggregator");
+     (void)rt_timer_delete(timer);
+     if (runtime->timer_pulse_coid >= 0) (void)ConnectDetach(runtime->timer_pulse_coid);
+     if (runtime->timer_channel >= 0) (void)ChannelDestroy(runtime->timer_channel);

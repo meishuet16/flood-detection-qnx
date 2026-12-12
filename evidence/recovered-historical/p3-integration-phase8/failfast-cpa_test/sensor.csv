@@ -1,0 +1,4 @@
+ts_ns,module,thread,event,seq,value1,value2,note
+27723821587170,sensor,"fusion","STATE",0,0,0,"initial state"
+27723924873160,sensor,"actuator","WCET",0,0,0,"exec max ns, mean ns"
+27724073890280,sensor,"watchdog","WCET",0,930,1,"watchdog max exec ns, ticks"

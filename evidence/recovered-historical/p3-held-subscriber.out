@@ -1,0 +1,2 @@
+CASE subscribe_seq_1 expected=0 actual=0 PASS
+SUBSCRIBER_READY

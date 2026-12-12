@@ -1,0 +1,4 @@
+ts_ns,module,thread,event,seq,value1,value2,note
+107461160025441,"broker","server","MSG_RX",0,12,12,"worker=1 rcvid=4611686022722355201 policy=1 priority=15 scoid=65537 kind=0 src=0 pid=241405977 uid=0 peer_error=0"
+107461160035589,"broker","server","TIMING",0,18576,18177,"lock_scope_ns=0 lock_scope_available=1 priority=15 kind=0 src=0"
+107461160063404,"broker","server","DISCONNECT",0,65537,0,"kernel disconnect"

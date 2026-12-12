@@ -1,0 +1,1 @@
+broker_exit=0 sensor_exit=0 telemetry_exit=0 trace_exit=0

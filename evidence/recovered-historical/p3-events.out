@@ -1,0 +1,11 @@
+THREAD_START role=broker-event-delivery policy=1 priority=10 expected=10
+THREAD_START role=broker-server-0 policy=1 priority=25 expected=25
+THREAD_START role=broker-server-1 policy=1 priority=25 expected=25
+BROKER_READY name=flood_broker chid=1 mode=2 duration=12 seed=42 scenario=normal test_handshake=0 workers=2 event_delivery=ready
+THREAD_START role=tlog-writer policy=1 priority=1 expected=1
+BROKER_POOL created=2 handled0=22 handled1=14 max_active=2
+BROKER_COUNTS replies=35 errors=1 terminal_failures=0 log_drops=0 audit_log_drops=0 event_log_drops=0
+BROKER_RECOVERY cancelled=0 abandoned=0
+SECURITY_STATE accepted=29 rejected=6 duplicate=2 old=1 latest_seq=19 latest_level=4006 high_sensor=19
+SECURITY_REJECT_COUNTS code1=0 code2=0 code3=0 code4=1 code5=3 code6=1 code7=0 code8=1
+BROKER_STOP result=0

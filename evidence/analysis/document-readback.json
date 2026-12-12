@@ -1,0 +1,222 @@
+{
+  "revision": "AHj4eMRNN59dv_bKFq7FPqXUJhglZz0YtMehBNrKbS5zYh29h9-lErKD0geiRsFKcSYxXdwuEsw9ja62rJBSRV2sZjb_AKIhhnhM6056Kok",
+  "toc": [
+    "1.0 Introduction and Selected UbiComp SDG Application\t4",
+    "1.1 Introduction\t4",
+    "1.2 Selected Application: Flood Tracker\t4",
+    "1.3 Alignment with Sustainable Development Goals\t4",
+    "1.4 IoT Edge Layer and Context Awareness\t4",
+    "1.5 Security Measures\t6",
+    "1.6 Functional and Non-Functional Requirements\t6",
+    "1.7 Real-Time Task Parameters (Ti, Ci, Di, Pi)\t7",
+    "2.0 Multi-Tasking Architecture and Concurrency Problem Review\t8",
+    "2.1 Multi-Process and Multi-Threaded Architecture\t8",
+    "2.2 Concurrency Problem Literature Review\t11",
+    "2.2.1 Member 1 \u2014 Race Conditions in Interrupt-Driven IoT Programs\t11",
+    "2.2.2 Member 2 \u2014 Priority Inversion in Real-Time Sensor-Network Queries\t11",
+    "2.2.3 Member 3 \u2014 Bug Patterns in Sensor Applications\t11",
+    "2.2.4 Member 4 \u2014 Data Races in TinyOS Applications\t12",
+    "2.3 Synthesis of Concurrency Problems and Synchronization Mechanisms\t12",
+    "2.4 Mapping of Interacting Concurrency Problems to the Architecture\t13",
+    "3.0 Literature Review and Comparative Evaluation of RTOS\t13",
+    "3.1 Literature Review of RTOS Architectures\t13",
+    "3.2 Comparative Evaluation Matrix\t14",
+    "3.3 Resolution of CP-A and CP-B Across the Three RTOSs\t14",
+    "4.0 QNX SIL Implementation and Timing Verification\t15",
+    "4.1 SIL Environment and Collaborative Implementation\t15",
+    "4.2 Baseline and QNX Resolution Experiments\t15",
+    "4.3 Timing Verification and Real-Time Analysis\t17",
+    "4.4 Fault-Injection and Integration Results\t18",
+    "5.0 Discussion\t20",
+    "5.1 Edge Sensing and Context Awareness\t20",
+    "5.2 IPC Security and RTOS Trade-offs\t20",
+    "5.3 Scheduling and Safety-Control Trade-offs\t21",
+    "5.4 Telemetry, Fault Injection and Timing Predictability\t21",
+    "6.0 Conclusion\t21",
+    "7.0 References, AI Usage Declaration and Author Contribution Matrix\t22",
+    "7.1 References\t22",
+    "7.2 AI Usage Declaration\t23",
+    "7.3 Author Contribution Matrix\t23",
+    "Appendices\t25",
+    "Appendix A. Build and Execution Instructions\t25",
+    "Appendix B. QNX Logs and Timing Measurements\t25",
+    "Appendix C. System Profiler Traces and Screenshots\t29",
+    "Appendix D. Git Contribution Evidence\t32",
+    "Appendix E. Requirements Traceability\t33",
+    "Appendix F. Submission Compliance and Evidence Limits\t33"
+  ],
+  "headings": [
+    {
+      "text": "1.0 Introduction and Selected UbiComp SDG Application",
+      "style": "HEADING_1"
+    },
+    {
+      "text": "1.1 Introduction",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "1.2 Selected Application: Flood Tracker",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "1.3 Alignment with Sustainable Development Goals",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "1.4 IoT Edge Layer and Context Awareness",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "1.5 Security Measures",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "1.6 Functional and Non-Functional Requirements",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "1.7 Real-Time Task Parameters (Ti, Ci, Di, Pi)",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "2.0 Multi-Tasking Architecture and Concurrency Problem Review",
+      "style": "HEADING_1"
+    },
+    {
+      "text": "2.1 Multi-Process and Multi-Threaded Architecture",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "2.2 Concurrency Problem Literature Review",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "2.2.1 Member 1 \u2014 Race Conditions in Interrupt-Driven IoT Programs",
+      "style": "HEADING_3"
+    },
+    {
+      "text": "2.2.2 Member 2 \u2014 Priority Inversion in Real-Time Sensor-Network Queries",
+      "style": "HEADING_3"
+    },
+    {
+      "text": "2.2.3 Member 3 \u2014 Bug Patterns in Sensor Applications",
+      "style": "HEADING_3"
+    },
+    {
+      "text": "2.2.4 Member 4 \u2014 Data Races in TinyOS Applications",
+      "style": "HEADING_3"
+    },
+    {
+      "text": "2.3 Synthesis of Concurrency Problems and Synchronization Mechanisms",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "2.4 Mapping of Interacting Concurrency Problems to the Architecture",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "3.0 Literature Review and Comparative Evaluation of RTOS",
+      "style": "HEADING_1"
+    },
+    {
+      "text": "3.1 Literature Review of RTOS Architectures",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "3.2 Comparative Evaluation Matrix",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "3.3 Resolution of CP-A and CP-B Across the Three RTOSs",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "4.0 QNX SIL Implementation and Timing Verification",
+      "style": "HEADING_1"
+    },
+    {
+      "text": "4.1 SIL Environment and Collaborative Implementation",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "4.2 Baseline and QNX Resolution Experiments",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "4.3 Timing Verification and Real-Time Analysis",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "4.4 Fault-Injection and Integration Results",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "5.0 Discussion",
+      "style": "HEADING_1"
+    },
+    {
+      "text": "5.1 Edge Sensing and Context Awareness",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "5.2 IPC Security and RTOS Trade-offs",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "5.3 Scheduling and Safety-Control Trade-offs",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "5.4 Telemetry, Fault Injection and Timing Predictability",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "6.0 Conclusion",
+      "style": "HEADING_1"
+    },
+    {
+      "text": "7.0 References, AI Usage Declaration and Author Contribution Matrix",
+      "style": "HEADING_1"
+    },
+    {
+      "text": "7.1 References",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "7.2 AI Usage Declaration",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "7.3 Author Contribution Matrix",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "Appendices",
+      "style": "HEADING_1"
+    },
+    {
+      "text": "Appendix A. Build and Execution Instructions",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "Appendix B. QNX Logs and Timing Measurements",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "Appendix C. System Profiler Traces and Screenshots",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "Appendix D. Git Contribution Evidence",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "Appendix E. Requirements Traceability",
+      "style": "HEADING_2"
+    },
+    {
+      "text": "Appendix F. Submission Compliance and Evidence Limits",
+      "style": "HEADING_2"
+    }
+  ]
+}

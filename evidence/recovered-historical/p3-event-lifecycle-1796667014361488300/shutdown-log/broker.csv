@@ -1,0 +1,8 @@
+ts_ns,module,thread,event,seq,value1,value2,note
+32539597757896,"broker","server","MSG_RX",1,64,64,"worker=1 rcvid=4611686022722355201 policy=1 priority=15 scoid=65537 kind=5 src=3 pid=105226265 uid=0 peer_error=0"
+32539597843691,"broker","server","MSG_OK",1,3,0,"src=3 code=0 reason=accepted pid=105226265 uid=0 peer_error=0"
+32539597858428,"broker","server","TIMING",1,105182,109020,"lock_scope_ns=2149 priority=15 kind=5 src=3"
+32539597874165,"broker","server","MSG_RX",1,64,64,"worker=1 rcvid=4611967497699065857 policy=1 priority=15 scoid=65537 kind=1 src=1 pid=105226265 uid=0 peer_error=0"
+32539597883554,"broker","server","MSG_OK",1,1,0,"src=1 code=0 reason=accepted pid=105226265 uid=0 peer_error=0"
+32539597886813,"broker","server","TIMING",1,15877,15667,"lock_scope_ns=4119 priority=15 kind=1 src=1"
+32546799122771,"broker","events","EVENT_SENT",0,65537,0,"registered anomaly value=water_mm"

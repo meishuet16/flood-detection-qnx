@@ -1,0 +1,2 @@
+RECONNECT_READY
+CASE broker_restart expected=reconnect actual=opens_2 successful_39 PASS

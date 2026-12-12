@@ -1,6 +1,6 @@
 # Formal L4 results — Smart Flood Detection QNX
 
-**Run record.** 11 Dec 2026, QNX SDP 8.0 (Neutrino 8.0.0 x86_64), Oracle VirtualBox VM `vbox-qnx800-x86_64`, **1 vCPU, 1024 MiB, host-only**. Source `main` @ `f189a79` (C sources unmodified; production `make all`, `-Wall -Wextra -Werror`). Seed 42. Each formal run: **10 s warm-up + 60 s measured**, process order broker → sensor_node → telemetry, one `.kev` per run (`tracelogger -n 0 -s 10`). Tokens: local private demo set (group approval pending). Raw logs + `.kev`: `logs/formal_20261211/<run_id>/` in the repo working copy (git-ignored; each has `run_info.txt`; package them into the code zip). Analyzer output: `demo/results/analysis/` (`host/analyze.py`). Wide-mode traces: `traces/wide_20261211/`.
+**Run record.** 11 Dec 2026, QNX SDP 8.0 (Neutrino 8.0.0 x86_64), Oracle VirtualBox VM `vbox-qnx800-x86_64`, **1 vCPU, 1024 MiB, host-only**. Source `main` @ `f189a79` (C sources unmodified; production `make all`, `-Wall -Wextra -Werror`). Seed 42. Concurrency: **10 s warm-up + 60 s measured**; faults: **normally 5 s warm-up + 30 s measured**, sampler-stall zero warm-up, process order broker → sensor_node → telemetry, one `.kev` per run (`tracelogger -n 0 -s 10`). Historical token metadata records approval pending at execution; the shared demo configuration was subsequently confirmed and distributed. Raw logs + `.kev`: `demo/results/formal_raw/<run_id>/` in the repo working copy (git-ignored; each has `run_info.txt`; package them into the code zip). Analyzer output: `demo/results/analysis/` (`host/analyze.py`). Wide-mode traces: `traces/wide_20261211/`.
 
 > All values are **maximum observed under the declared load** on a virtual target — not proven WCET.
 
@@ -15,7 +15,7 @@
 | Deadline misses (> 20 ms) | **360 / 360** | **360 / 360** | **0 / 360** |
 | Publisher lock blocking, mean / max (ms)¹ | 93.35 / 99.90 | 40.81 / 44.00 | 0.69 / 2.42 |
 | Telemetry queue high-water / drops | 1 / 0 | 1 / 0 | 1 / 0 |
-| Trace | `logs/formal_20261211/*baseline_cpa_controlled_r{1,2,3}/traces/system.kev` | `logs/formal_20261211/*pi_only_cpa_controlled_r{1,2,3}/…` | `logs/formal_20261211/*resolution_cpa_controlled_r{1,2,3}/…` |
+| Trace | `demo/results/formal_raw/*baseline_cpa_controlled_r{1,2,3}/traces/system.kev` | `demo/results/formal_raw/*pi_only_cpa_controlled_r{1,2,3}/…` | `demo/results/formal_raw/*resolution_cpa_controlled_r{1,2,3}/…` |
 
 ¹ From the `CPA_TRIGGER` event (`value2` = publish blocked ns), whole process lifetime (164 trials per run, including warm-up).
 
@@ -32,7 +32,7 @@
 | Sample-to-output latency mean / max (ms), 9 outputs | 2.16 / 2.88² | 0.034 / 0.037 |
 | Deadline misses | 0 | 0 |
 | Queue high-water / drops | 1 / 0 | 1 / 0 |
-| Trace | `logs/formal_20261211/*baseline_flood_rise_r*/traces/system.kev` | `logs/formal_20261211/*resolution_flood_rise_r*/…` |
+| Trace | `demo/results/formal_raw/*baseline_flood_rise_r*/traces/system.kev` | `demo/results/formal_raw/*resolution_flood_rise_r*/…` |
 
 ² Baseline includes the deliberate 2 ms split-update window.
 
@@ -56,3 +56,7 @@
 | `kill_telemetry` | DISCONNECT cleanup; broker keeps running | **PASS**: broker logged `DISCONNECT … kernel disconnect` (_PULSE_CODE_DISCONNECT), kept serving the sensor (470/470 accepted), `BROKER_STOP result=0`, 0 errors |
 | `stall_sampler` | 1 s stall; HB_MISS and DEGRADED; safe output | **PASS**: watchdog `HB_MISS thread=sampler` → actuator `NORMAL+WD_DEGRADED, siren=YELLOW` **0.501 ms** after HB_MISS → state DEGRADED (seq 20, data age 504.8 ms, not a deadline event) → heartbeats recovered → NORMAL at seq 25. 410/410 accepted. Note: watchdog exec max 1.161 ms in this run exceeds its 1 ms Ci budget (reported, not hidden) |
 | `host_down` | Telemetry does not hang | Interactive (requires closing the dashboard); demonstrated live in the video — see guide P4 step 2 |
+
+
+## Submission clarification
+Trace coverage is listed in ../../evidence/INDEX.md. Supplementary runs are separate. The watchdog 1.161 ms observation is elapsed execution, not established CPU time. Sampling interval is not release-to-completion response. Original run_info.txt files are unchanged.

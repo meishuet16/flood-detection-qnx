@@ -1,0 +1,15 @@
+run_id=supp_flood_rise_r1
+scenario=flood_rise
+mode=resolution
+seed=42
+epoch_ns=339543849237
+warmup_seconds=10
+measurement_seconds=60
+source_revision=f99d2d0696ddbf4e90e086d4b3f9949e1e9f32ae
+instrumentation=separate codex/report-timing worktree; preserved patch and sha256
+vm=flood-report-recovery
+vm_cpus=1
+vm_ram_mb=1024
+vm_network=host-only
+vm_data_partition_mb=512
+trace_scope=10 seconds beginning approximately epoch+10s

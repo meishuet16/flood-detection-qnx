@@ -1,0 +1,18 @@
+{
+  "pooled_rows": 13944,
+  "negative_elapsed": 0,
+  "cpu_greater_than_elapsed": 0,
+  "raw_count_by_metric": {
+    "actuator": 9,
+    "aggregator": 240,
+    "aggregator_query": 240,
+    "bridge": 249,
+    "bridge_queue_scope": 249,
+    "fusion": 2400,
+    "sampler": 2400,
+    "uplink": 2399,
+    "uplink_alarm_lock_scope": 2399,
+    "uplink_ipc": 2399,
+    "watchdog": 960
+  }
+}
