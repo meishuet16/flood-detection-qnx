@@ -1,0 +1,16 @@
+{
+  "source": "existing phase6 verification archive and final integration handoff",
+  "client_samples": 600,
+  "client_response_max_ns": 839480,
+  "client_response_mean_ns": 65303.068333333336,
+  "matching_existing_application_trace": [
+    "evidence/recovered-historical/p3-application.kev"
+  ],
+  "files": {
+    "longrun-acceptance.txt": "90c7cb2eea5d05aee9ad93ea1204626cb3ef12f0af80c217450b4aa75f6d5d0e",
+    "longrun-broker.csv": "8d458c1193af255252f45e9a21c4289b5eb614291f3eb7d59610961c0ec77a39",
+    "p3-05-reserved-ipc-security-regression-first-run.csv": "8539d2173eccc30db75fe911db83409a2be1dc849975c7669705f95223a7cf7b",
+    "p3-05-reserved-ipc-security-regression.txt": "6d6bcbddc44a638ca9e730787f0f5ee10835fcfd883e00ab7cd3ddae6bfc16bf",
+    "timing-summary.json": "06336d58c76eca43a99429f587f911c5d3a9d2bf41dd1c8c36d359caaaefb81a"
+  }
+}

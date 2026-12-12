@@ -38,11 +38,11 @@
 
 ## Table 4.3 — Budget vs maximum observed (from formal runs)
 
-| Task | Ci budget | Max CPU observed | Di | Max response observed |
+| Task | Ci budget | Maximum observed execution (elapsed; CPU not separately established) | Di | Max response observed |
 |---|---|---|---|---|
 | τ2 actuator | 2 ms | 0.034 ms (max `ACTUATOR_SUMMARY exec_max_ns` over all runs) | 20 ms | 0.049 ms (CP-A resolution); 98.99 ms CP-A baseline |
-| τ5 watchdog | 1 ms | 0.026 ms in CP-A/CP-B runs; **1.161 ms in `stall_sampler`** (exceeds budget during DEGRADED handling) | 100 ms | HB_MISS → fail-safe output 0.501 ms |
-| τ1 sampler | 5 ms | not instrumented | 50 ms | mean interval 100.000 ms, 0 overruns in all 18 runs |
+| τ5 watchdog | 1 ms | 0.026 ms in CP-A/CP-B runs; **1.161 ms elapsed in `stall_sampler`** (above the numerical 1 ms allocation; CPU-budget compliance cannot be inferred from elapsed time) | 100 ms | HB_MISS → fail-safe output 0.501 ms |
+| τ1 sampler | 5 ms | not instrumented | 50 ms | sampling interval: mean 100.000 ms, 0 overruns in the recorded runs; release-to-completion response not measured |
 | τ3 broker / τ4 fusion / τ6 uplink / τ7 telemetry | 3 / 4 / 3 / 50 ms | not separately instrumented in these runs | 30 / 20 / 100 / 500 ms | — |
 
 ## Table 4.4 — Fault-injection (resolution unless stated; 5 s warm-up + 30 s)
@@ -54,9 +54,15 @@
 | `burst` | 200 req/s; broker responsive | **PASS**: 200 requests, 0 failed, completed in 2.60 ms; broker 707 replies, 0 errors, 0 drops; sensor 470/470 accepted, 0 overruns |
 | `kill_broker` | Local alarm continues; uplink reconnects | **PASS**: broker killed at 10 s, restarted 10 s later (gen2). sensor_node kept sampling (470 samples, SHUTDOWN_OK); uplink 10 disconnect/retry cycles then reconnected; 369/370 sent records accepted across both generations (samples produced while the broker was down were not sent); telemetry 9 reconnect retries, 0 UDP failures |
 | `kill_telemetry` | DISCONNECT cleanup; broker keeps running | **PASS**: broker logged `DISCONNECT … kernel disconnect` (_PULSE_CODE_DISCONNECT), kept serving the sensor (470/470 accepted), `BROKER_STOP result=0`, 0 errors |
-| `stall_sampler` | 1 s stall; HB_MISS and DEGRADED; safe output | **PASS**: watchdog `HB_MISS thread=sampler` → actuator `NORMAL+WD_DEGRADED, siren=YELLOW` **0.501 ms** after HB_MISS → state DEGRADED (seq 20, data age 504.8 ms, not a deadline event) → heartbeats recovered → NORMAL at seq 25. 410/410 accepted. Note: watchdog exec max 1.161 ms in this run exceeds its 1 ms Ci budget (reported, not hidden) |
+| `stall_sampler` | 1 s stall; HB_MISS and DEGRADED; safe output | **PASS**: watchdog `HB_MISS thread=sampler` → actuator `NORMAL+WD_DEGRADED, siren=YELLOW` **0.501 ms** after HB_MISS → state DEGRADED (seq 20, data age 504.8 ms, not a deadline event) → heartbeats recovered → NORMAL at seq 25. 410/410 accepted. Note: watchdog elapsed execution max was 1.161 ms; this is not a CPU execution measurement |
 | `host_down` | Telemetry does not hang | Interactive (requires closing the dashboard); demonstrated live in the video — see guide P4 step 2 |
 
 
 ## Submission clarification
 Trace coverage is listed in ../../evidence/INDEX.md. Supplementary runs are separate. The watchdog 1.161 ms observation is elapsed execution, not established CPU time. Sampling interval is not release-to-completion response. Original run_info.txt files are unchanged.
+
+
+## Statistical scopes and supplementary host loss
+Table 4.1 P95/P99 ranges are the minimum and maximum of three independently calculated per-run percentiles; they are not pooled percentiles. Table 4.2 aggregate counts sum the three runs. Supplementary statistics pool raw complete jobs using linear percentile interpolation over the declared measurement windows; see evidence/analysis/supplementary-results.md (relative to repository root). These scopes must not be compared as if they were identical.
+
+The separate 12 December host-down run supp_flood_rise_r1 stopped the dashboard for 30.434265404 s. Local outputs at sequence 337 and 499 continued (0.031289 and 0.051997 ms sample-to-output), 32 bridge completions occurred during host absence, and dashboard reception recovered. UDP send completion alone does not prove reception; host-event and recovery logs supply that evidence. No historical formal result has been replaced.

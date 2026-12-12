@@ -1,8 +1,0 @@
-THREAD_START role=telemetry_main policy=2 priority=10 expected=10
-TELEMETRY_START pid=2547742 broker=flood_broker host=192.168.56.1 port=5005 mode=0 duration=70 scenario=flood_rise
-THREAD_START role=bridge policy=2 priority=10 expected=10
-THREAD_START role=anomaly_receiver policy=2 priority=10 expected=10
-THREAD_START role=aggregator policy=2 priority=10 expected=10
-THREAD_START role=tlog-writer policy=1 priority=1 expected=1
-TELEMETRY_COUNTS udp_sent=73 udp_failures=0 broker_retries=0 queue_high_water=1 queue_drops=0
-TELEMETRY_STOP result=0

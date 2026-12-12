@@ -1,0 +1,12 @@
+{
+  "formal_runs": 22,
+  "formal_traces": 22,
+  "supplementary_runs": 4,
+  "tracked_traces": 38,
+  "recovered_client_samples": 600,
+  "client_statistics_match": true,
+  "missing_makefile_dependencies": [],
+  "broken_documentation_links": [],
+  "private_token_match_paths": [],
+  "no_new_experiments": true
+}

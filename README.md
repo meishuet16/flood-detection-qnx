@@ -29,3 +29,6 @@ Follow [SETUP](docs/SETUP.md) for SDK, VM, networking, Python, private tokens, b
 MSG_ALERT and MSG_HEARTBEAT remain reserved and return ENOTSUP without accepted-state or replay advancement, as confirmed by P1 and P2.
 
 Repository: https://github.com/meishuet16/flood-detection-qnx . Presentation is a separate deliverable: https://meishuet16.github.io/flood-detection-qnx/ . See SUBMISSION_VERIFICATION.md for missing evidence and verification limits.
+
+## Experimental evidence
+The submission retains 15 formal concurrency runs, seven formal fault runs and four supplementary timing runs. All 22 formal system.kev traces accompany their original logs. The [evidence index](evidence/INDEX.md) separates supplementary measurements, historical module acceptance and System Profiler captures. Measurements are observations under declared VM workloads, not proven WCET.

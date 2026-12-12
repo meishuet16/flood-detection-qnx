@@ -15,11 +15,11 @@ All rows are observed values, not mathematically proven WCET. Server CPU begins 
 
 The separate clock test performed 256,000 CLOCK_MONOTONIC reads in 500 batches of 512. Raw per-read minimum 10.291 ns, mean 18.348 ns, P95 30.736 ns, P99 33.861 ns, maximum 176.176 ns; same-loop control mean 1.766 ns; estimated incremental mean 16.583 ns. These guest-specific values are noisy observations, not guaranteed bounds.
 
-## Current full-system Mode C timing evidence
+## Historical full-system Mode C timing evidence
 
-The current production Mode C run used main source revision 02b457d75e51c9261df205dfbc915c977c62bcb3, QNX 8.0 x86_64, one vCPU and 1024 MiB. The analyzer applied the telemetry RUN_START plus 10-second warm-up and a 60-second measured end. It counted 600 sensor samples inside that interval. The P1 process remained alive beyond the measurement endpoint so its startup delay and measured interval were covered. Actual run_info, raw CSVs, broker summaries, host Dashboard capture and the QNX system trace are stored in P3_Final_Handoff_Package/evidence-final-integration/qnx-full-system.
+The historical production Mode C run used main source revision 02b457d75e51c9261df205dfbc915c977c62bcb3, QNX 8.0 x86_64, one vCPU and 1024 MiB. The analyzer applied the telemetry RUN_START plus 10-second warm-up and a 60-second measured end. It counted 600 sensor samples inside that interval. The P1 process remained alive beyond the measurement endpoint so its startup delay and measured interval were covered. Actual run_info, raw CSVs, broker summaries, host Dashboard capture and the QNX system trace are stored in P3_Final_Handoff_Package/evidence-final-integration/qnx-full-system.
 
-The trace was captured with QNX tracelogger during the full-system run. The retained .kev is a real QNX kernel trace. Momentics System Profiler was not installed/available for this task, so no System Profiler screenshot or trace interpretation is claimed. Dashboard console output is retained as actual output evidence.
+The trace was captured with QNX tracelogger during the full-system run. The retained .kev is a real QNX kernel trace. System Profiler was unavailable during that historical integration task. Later System Profiler captures are retained under evidence/screenshots and evidence/profiler-traces; this does not imply that every trace has been independently decoded. Dashboard console output is retained as actual output evidence.
 
 ## Shared P2/P4 experiment interpretation
 
@@ -27,10 +27,13 @@ The trace was captured with QNX tracelogger during the full-system run. The reta
 - For ordinary sensor scenarios, OUTPUT.seq is the sample sequence and may be joined to SAMPLE.seq.
 - Watchdog reaction time is HB_MISS to the first related actuator OUTPUT. DEGRADED_OUT records data age separately; do not use the old triggering sample's age as actuator latency.
 - The existing stall_sampler startup scenario suspends sample publication and WD_SAMPLER kicks for logical elapsed time [2 s,3 s), then resumes. P2 uses 250-ms watchdog ticks and two consecutive missed periods for HB_MISS/DEGRADED. A runtime stdin/IPC stall command has not been approved.
-- The full 60-second CP-A runs across all modes and the fifteen formal L4 experiments were not performed in this integration task. P4 remains the L4 test lead.
+- Those experiments were outside the historical integration task described above. The subsequent formal campaign was completed by P2 on 11 December 2026: 15 concurrency comparisons and seven fault runs. See [formal results](../demo/results/FORMAL_RESULTS.md).
 
 ## Reproduction and limits
 
 To reproduce P3 broker acceptance, initialize the QNX SDP environment and run make acceptance as described in docs/SETUP.md. This exercises the P3 suites, long-run client and clock calibration. It is separate from the full-system run.
 
 No actuator guarantee follows from broker timing. A short integrated P1/P2 flash check produced an actuator OUTPUT and zero observed actuator deadline misses in that run; this single sample is not a timing guarantee. The current integration status is in docs/SETUP.md. Earlier traceability and integration contracts are preserved in the external P3 handoff archive.
+
+## Historical evidence availability
+The final 600-request dataset is retained in evidence/recovered-historical/p3-final-acceptance/: timing-summary.json, longrun-acceptance.txt (600 CLIENT_TIMING rows), longrun-broker.csv and the final reserved-message security regression. Client response maximum 839,480 ns and mean 65,303.068 ns match the summary. PROVENANCE.json records source hashes and matching retained trace paths. docs/evidence/P3-initial-timing-summary.json is an earlier workload, not the final table's dataset.
